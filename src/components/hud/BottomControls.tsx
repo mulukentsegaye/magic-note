@@ -88,13 +88,13 @@ export const BottomControls: React.FC = () => {
       {/* Keyboard Shortcuts Hint */}
       <div className="hidden md:flex items-center gap-2 text-[11px] text-slate-400 px-3 py-1.5 rounded-xl bg-slate-900/40 backdrop-blur-md border border-white/5">
         <span className="font-mono bg-white/10 text-slate-300 px-1.5 py-0.5 rounded text-[10px]">← →</span>
-        <span>Rotate</span>
+        <span>Longitude</span>
         <span className="text-slate-600">&bull;</span>
         <span className="font-mono bg-white/10 text-slate-300 px-1.5 py-0.5 rounded text-[10px]">↑ ↓</span>
-        <span>Level</span>
+        <span>Latitude</span>
         <span className="text-slate-600">&bull;</span>
         <span className="font-mono bg-white/10 text-slate-300 px-1.5 py-0.5 rounded text-[10px]">Space</span>
-        <span>Overview</span>
+        <span>Globe Overview</span>
       </div>
 
       {/* Floating Center Dock */}
@@ -104,7 +104,7 @@ export const BottomControls: React.FC = () => {
           <button
             onClick={() => navigateSlot('left')}
             className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-            title="Previous Orbit Sector (Left Arrow)"
+            title="Previous Longitude Sector (Left Arrow)"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -113,14 +113,14 @@ export const BottomControls: React.FC = () => {
             <button
               onClick={() => navigateLevel('up')}
               className="p-1 rounded text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-              title="Track Up (Up Arrow)"
+              title="Latitude Track Up (Up Arrow)"
             >
               <ChevronUp className="w-3 h-3" />
             </button>
             <button
               onClick={() => navigateLevel('down')}
               className="p-1 rounded text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-              title="Track Down (Down Arrow)"
+              title="Latitude Track Down (Down Arrow)"
             >
               <ChevronDown className="w-3 h-3" />
             </button>
@@ -129,7 +129,7 @@ export const BottomControls: React.FC = () => {
           <button
             onClick={() => navigateSlot('right')}
             className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-            title="Next Orbit Sector (Right Arrow)"
+            title="Next Longitude Sector (Right Arrow)"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

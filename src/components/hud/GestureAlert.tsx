@@ -16,7 +16,7 @@ export const GestureAlert: React.FC = () => {
 
       const timer = setTimeout(() => {
         setVisible(false);
-      }, 1100);
+      }, 900);
 
       return () => clearTimeout(timer);
     }
@@ -27,33 +27,30 @@ export const GestureAlert: React.FC = () => {
   const getIcon = () => {
     switch (gestureType) {
       case 'SWIPE_LEFT':
-        return <ArrowLeft className="w-5 h-5 text-cyan-300 animate-pulse" />;
+        return <ArrowLeft className="w-4 h-4 text-sky-400" />;
       case 'SWIPE_RIGHT':
-        return <ArrowRight className="w-5 h-5 text-cyan-300 animate-pulse" />;
+        return <ArrowRight className="w-4 h-4 text-sky-400" />;
       case 'SWIPE_UP':
-        return <ArrowUp className="w-5 h-5 text-cyan-300 animate-pulse" />;
+        return <ArrowUp className="w-4 h-4 text-sky-400" />;
       case 'SWIPE_DOWN':
-        return <ArrowDown className="w-5 h-5 text-cyan-300 animate-pulse" />;
+        return <ArrowDown className="w-4 h-4 text-sky-400" />;
       case 'PINCH_ZOOM_IN':
-        return <ZoomIn className="w-5 h-5 text-emerald-300 animate-bounce" />;
+        return <ZoomIn className="w-4 h-4 text-emerald-400" />;
       case 'PINCH_ZOOM_OUT':
-        return <ZoomOut className="w-5 h-5 text-purple-300 animate-bounce" />;
+        return <ZoomOut className="w-4 h-4 text-indigo-400" />;
       case 'ORBIT_GRAB':
-        return <RotateCw className="w-5 h-5 text-amber-300 animate-spin" />;
+        return <RotateCw className="w-4 h-4 text-amber-400" />;
       default:
-        return <Sparkles className="w-5 h-5 text-cyan-300" />;
+        return <Sparkles className="w-4 h-4 text-sky-400" />;
     }
   };
 
   return (
-    <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none font-mono animate-bounce">
-      <div className="flex items-center gap-3 px-6 py-2.5 rounded-full bg-slate-950/90 border-2 border-cyan-400 shadow-[0_0_35px_rgba(0,243,255,0.6)] text-cyan-100 backdrop-blur-md">
+    <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none font-sans transition-all duration-300">
+      <div className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-slate-900/80 border border-white/10 shadow-glass text-slate-200 backdrop-blur-xl text-xs">
         {getIcon()}
-        <span className="text-sm font-bold tracking-widest uppercase text-cyan-200">
+        <span className="font-medium text-slate-200">
           {actionText}
-        </span>
-        <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-[10px] text-cyan-300 border border-cyan-400/30">
-          GESTURE EXECUTED
         </span>
       </div>
     </div>

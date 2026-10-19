@@ -1,30 +1,32 @@
 /**
- * 3D Spatial Math & Kinematics Engine for J.A.R.V.I.S. Holographic Notes
+ * 3D Spatial Math & Kinematics Engine for Magic Notes 3D Globe
  */
 
 export const TOTAL_SLOTS = 8;
-export const SLOT_ANGLE_DEG = 360 / TOTAL_SLOTS; // 45 degrees per slot
-export const CYLINDER_RADIUS = 750; // px
-export const VERTICAL_LEVEL_OFFSET = 360; // px elevation between stacked levels
+export const SLOT_ANGLE_DEG = 360 / TOTAL_SLOTS; // 45 degrees per slot (longitude sector)
+export const GLOBE_RADIUS = 1200; // px (wide surface globe radius)
+export const CYLINDER_RADIUS = GLOBE_RADIUS; // backwards compatibility alias
+export const LATITUDE_STEP_DEG = 25; // degrees per level: -1 (25°S), 0 (Equator), 1 (25°N)
+export const VERTICAL_LEVEL_OFFSET = Math.round(GLOBE_RADIUS * Math.sin((LATITUDE_STEP_DEG * Math.PI) / 180)); // ~507px elevation
 
 export const ZOOM_LEVELS = {
-  SNAP_TRACK: 0,      // Focused close-up inspection (0px camera pullback)
-  OVERVIEW: -850,    // Constellation overview mode (-850px pullback to view full cylinder)
-  MAX_OUT: -1400,    // Deep constellation overview
-  MIN_IN: 150,       // Ultra close-up
+  SNAP_TRACK: -700,    // Focused close-up inspection on wide globe surface
+  OVERVIEW: -1600,     // Grand wide globe overview
+  MAX_OUT: -2400,      // Deep space overview
+  MIN_IN: -520,        // Close-up inspection
 };
 
 /**
- * Calculates the 3D CSS transform for a note card placed on the cylindrical ring.
+ * Calculates the 3D CSS transform for a note card placed on the spherical globe surface.
  *
- * Each card rotates by theta degrees around Y axis, then pushes out along Z axis by CYLINDER_RADIUS.
- * The card also shifts along Y axis based on its vertical track level.
+ * Each card rotates by longitude (theta) around Y axis, tilts by -latitude around X axis,
+ * then pushes out along the spherical normal by GLOBE_RADIUS.
  */
 export function getCardTransform(slotIndex: number, level: number = 0): string {
-  const theta = (slotIndex % TOTAL_SLOTS) * SLOT_ANGLE_DEG;
-  const yOffset = -level * VERTICAL_LEVEL_OFFSET; // Level 1 is above (negative Y in screen coords), Level -1 is below
+  const longitude = (slotIndex % TOTAL_SLOTS) * SLOT_ANGLE_DEG;
+  const latitude = level * LATITUDE_STEP_DEG;
   
-  return `rotateY(${theta}deg) translateZ(${CYLINDER_RADIUS}px) translateY(${yOffset}px)`;
+  return `rotateY(${longitude}deg) rotateX(${-latitude}deg) translateZ(${GLOBE_RADIUS}px)`;
 }
 
 /**
@@ -32,8 +34,8 @@ export function getCardTransform(slotIndex: number, level: number = 0): string {
  * 
  * In CSS 3D, camera movement is achieved by applying the inverse transformation to the stage container:
  * 1. translateZ(zoom): moves camera closer or farther
- * 2. rotateX(pitch): tilts camera up/down
- * 3. rotateY(yaw): rotates camera around the cylinder
+ * 2. rotateX(pitch): tilts camera up/down along globe latitudes
+ * 3. rotateY(yaw): rotates camera around the globe polar axis along longitudes
  */
 export function getStageTransform(yaw: number, pitch: number, zoom: number): string {
   return `translateZ(${zoom}px) rotateX(${pitch}deg) rotateY(${yaw}deg)`;

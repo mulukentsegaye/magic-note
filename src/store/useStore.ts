@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { HolographicNote, ViewMode, CameraState, GestureTelemetry } from '../types';
-import { TOTAL_SLOTS, SLOT_ANGLE_DEG, ZOOM_LEVELS } from '../utils/spatialMath';
+import { TOTAL_SLOTS, SLOT_ANGLE_DEG, ZOOM_LEVELS, LATITUDE_STEP_DEG } from '../utils/spatialMath';
 
 const STORAGE_KEY = 'magic_notes_v2';
 
@@ -210,14 +210,16 @@ export const useStore = create<StoreState>((set, get) => ({
       || notes.find(n => n.slotIndex === nextSlot && n.level === 0)
       || notes.find(n => n.slotIndex === nextSlot);
 
+    const targetLevel = matchingNote ? matchingNote.level : activeLevel;
+
     set({
       activeSlotIndex: nextSlot,
-      activeLevel: matchingNote ? matchingNote.level : 0,
+      activeLevel: targetLevel,
       activeNoteId: matchingNote ? matchingNote.id : null,
       camera: {
         ...camera,
         targetYaw: nextYaw,
-        targetPitch: (matchingNote ? matchingNote.level : 0) * -12,
+        targetPitch: targetLevel * LATITUDE_STEP_DEG,
       }
     });
   },
@@ -228,7 +230,7 @@ export const useStore = create<StoreState>((set, get) => ({
     const nextLevel = Math.max(-1, Math.min(1, activeLevel + delta));
     if (nextLevel === activeLevel) return;
 
-    // Pitch tilts slightly to frame the card, and camera elevation moves
+    // Pitch tilts to align camera directly with note latitude on the globe
     const matchingNote = notes.find(n => n.slotIndex === activeSlotIndex && n.level === nextLevel);
 
     set({
@@ -236,14 +238,14 @@ export const useStore = create<StoreState>((set, get) => ({
       activeNoteId: matchingNote ? matchingNote.id : null,
       camera: {
         ...camera,
-        targetPitch: nextLevel * -15, // tilt up/down slightly
+        targetPitch: nextLevel * LATITUDE_STEP_DEG,
       }
     });
   },
 
   setZoom: (zoom) => {
     const clampedZoom = Math.max(ZOOM_LEVELS.MAX_OUT, Math.min(ZOOM_LEVELS.MIN_IN, zoom));
-    const isOverview = clampedZoom <= -400;
+    const isOverview = clampedZoom <= (ZOOM_LEVELS.SNAP_TRACK + ZOOM_LEVELS.OVERVIEW) / 2;
     set(state => ({
       viewMode: isOverview ? 'constellation' : 'snap-track',
       camera: {
@@ -254,14 +256,14 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   toggleViewMode: () => {
-    const { viewMode, camera } = get();
+    const { viewMode, camera, activeLevel } = get();
     if (viewMode === 'snap-track') {
       set({
         viewMode: 'constellation',
         camera: {
           ...camera,
           targetZoom: ZOOM_LEVELS.OVERVIEW,
-          targetPitch: 15, // Slight perspective tilt to view full constellation ring
+          targetPitch: 18, // Elevation tilt to view the full wide globe curvature & both hemispheres
         }
       });
     } else {
@@ -270,7 +272,7 @@ export const useStore = create<StoreState>((set, get) => ({
         camera: {
           ...camera,
           targetZoom: ZOOM_LEVELS.SNAP_TRACK,
-          targetPitch: get().activeLevel * -12,
+          targetPitch: activeLevel * LATITUDE_STEP_DEG,
         }
       });
     }
@@ -299,7 +301,7 @@ export const useStore = create<StoreState>((set, get) => ({
   setActiveSlotAndLevel: (slotIndex, level) => {
     const { camera, notes } = get();
     const matchingNote = notes.find(n => n.slotIndex === slotIndex && n.level === level);
-    // Snap to slot angle
+    // Snap to slot angle & latitude on globe
     const targetYaw = -slotIndex * SLOT_ANGLE_DEG;
     set({
       activeSlotIndex: slotIndex,
@@ -308,7 +310,7 @@ export const useStore = create<StoreState>((set, get) => ({
       camera: {
         ...camera,
         targetYaw,
-        targetPitch: level * -12,
+        targetPitch: level * LATITUDE_STEP_DEG,
         targetZoom: ZOOM_LEVELS.SNAP_TRACK,
       },
       viewMode: 'snap-track',

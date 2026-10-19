@@ -29,13 +29,13 @@ export const TopHeader: React.FC = () => {
               Magic Notes
             </h1>
             <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-medium tracking-wide bg-white/5 text-slate-300 rounded-full border border-white/10">
-              Spatial 360°
+              Spatial Globe 360°
             </span>
           </div>
           <p className="text-[11px] text-slate-400 tracking-normal flex items-center gap-2">
-            <span>Sector {activeSlotIndex + 1} of {TOTAL_SLOTS}</span>
+            <span>Sector {activeSlotIndex + 1} of {TOTAL_SLOTS} ({activeSlotIndex * 45}°E)</span>
             <span className="text-slate-600">&bull;</span>
-            <span>{activeLevel === 1 ? 'Upper Level' : activeLevel === -1 ? 'Lower Level' : 'Center Orbit'}</span>
+            <span>{activeLevel === 1 ? 'Northern Orbit • 25°N' : activeLevel === -1 ? 'Southern Orbit • 25°S' : 'Equator Orbit • 00°'}</span>
           </p>
         </div>
       </div>
@@ -45,7 +45,7 @@ export const TopHeader: React.FC = () => {
         <Compass className="w-3.5 h-3.5 text-sky-400 shrink-0" />
         <span className="text-slate-400 text-[11px]">Focus:</span>
         <span className="font-medium text-slate-200 truncate">
-          {activeNote ? activeNote.title : 'Orbit Space'}
+          {activeNote ? activeNote.title : 'Globe Surface'}
         </span>
       </div>
 

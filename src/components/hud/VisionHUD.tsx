@@ -181,11 +181,11 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
 
         if (handsLandmarks && handsLandmarks.length > 0) {
           handsLandmarks.forEach((landmarks) => {
-            // Draw holographic bones
-            ctx.strokeStyle = '#00f3ff';
-            ctx.lineWidth = 3;
-            ctx.shadowColor = '#00f3ff';
-            ctx.shadowBlur = 10;
+            // Draw clean skeleton bones
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
 
             HAND_CONNECTIONS.forEach(([startIdx, endIdx]) => {
               const p1 = landmarks[startIdx];
@@ -212,18 +212,15 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
               ctx.beginPath();
               if (idx === 4 || idx === 8) {
                 // Thumb tip and Index tip
-                ctx.fillStyle = '#10b981';
-                ctx.shadowColor = '#10b981';
-                ctx.arc(cx, cy, 6, 0, 2 * Math.PI);
+                ctx.fillStyle = '#34d399';
+                ctx.arc(cx, cy, 5, 0, 2 * Math.PI);
               } else if (idx === 0) {
                 // Wrist
-                ctx.fillStyle = '#f59e0b';
-                ctx.shadowColor = '#f59e0b';
-                ctx.arc(cx, cy, 5, 0, 2 * Math.PI);
+                ctx.fillStyle = '#60a5fa';
+                ctx.arc(cx, cy, 4, 0, 2 * Math.PI);
               } else {
                 ctx.fillStyle = '#38bdf8';
-                ctx.shadowColor = '#00f3ff';
-                ctx.arc(cx, cy, 3.5, 0, 2 * Math.PI);
+                ctx.arc(cx, cy, 3, 0, 2 * Math.PI);
               }
               ctx.fill();
             });
@@ -237,9 +234,7 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
               const dist = Math.sqrt(dx * dx + dy * dy);
               if (dist < 0.055) {
                 ctx.strokeStyle = '#f59e0b';
-                ctx.lineWidth = 4;
-                ctx.shadowColor = '#f59e0b';
-                ctx.shadowBlur = 12;
+                ctx.lineWidth = 2.5;
                 ctx.beginPath();
                 ctx.moveTo((1 - thumb.x) * canvas.width, thumb.y * canvas.height);
                 ctx.lineTo((1 - index.x) * canvas.width, index.y * canvas.height);
@@ -302,57 +297,55 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
   }, [handTrackingEnabled, initLandmarker, startCamera, stopCamera, renderLoop]);
 
   return (
-    <div className="fixed bottom-20 right-6 z-40 flex flex-col font-mono select-none">
-      <div className="relative w-64 bg-slate-950/95 border-2 border-cyan-400 rounded-2xl shadow-hologram-active overflow-hidden">
-        {/* Reticle Accents */}
-        <div className="absolute top-1 left-1 w-2.5 h-2.5 border-t-2 border-l-2 border-cyan-300 pointer-events-none z-20" />
-        <div className="absolute top-1 right-1 w-2.5 h-2.5 border-t-2 border-r-2 border-cyan-300 pointer-events-none z-20" />
-        <div className="absolute bottom-1 left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-cyan-300 pointer-events-none z-20" />
-        <div className="absolute bottom-1 right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-cyan-300 pointer-events-none z-20" />
-
-        {/* Vision Header */}
-        <div className="flex items-center justify-between px-3 py-2 border-b border-cyan-500/30 bg-cyan-950/60 text-xs">
+    <div className="fixed bottom-20 right-6 z-40 flex flex-col font-sans select-none">
+      <div className="relative w-64 bg-slate-900/90 backdrop-blur-xl border border-white/10 rounded-2xl shadow-glass overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/10 bg-white/5 text-xs">
           <div className="flex items-center gap-2">
-            <Camera className="w-3.5 h-3.5 text-cyan-300 animate-pulse" />
-            <span className="font-bold text-cyan-100 tracking-wider">NEURAL VISION HUD</span>
+            <Camera className="w-3.5 h-3.5 text-sky-400" />
+            <span className="font-medium text-slate-200">Hand Tracking</span>
+            <span 
+              className={`w-1.5 h-1.5 rounded-full ${modelLoaded ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`} 
+              title={modelLoaded ? 'AI Model Ready' : 'Initializing AI...'}
+            />
           </div>
           <div className="flex items-center gap-1">
             <button
               onClick={() => setIsMinimized(!isMinimized)}
-              className="p-1 rounded hover:bg-cyan-900/60 text-cyan-400 hover:text-cyan-100"
-              title={isMinimized ? 'Expand Camera View' : 'Minimize View'}
+              className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
+              title={isMinimized ? 'Show Camera Preview' : 'Hide Camera Preview'}
             >
               {isMinimized ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
             </button>
             <button
               onClick={() => setHandTrackingEnabled(!handTrackingEnabled)}
-              className="p-1 rounded hover:bg-cyan-900/60 text-cyan-400 hover:text-cyan-100"
-              title="Toggle Hand Tracking"
+              className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
+              title="Close Gesture Tracking"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Feed & Skeleton Canvas */}
+        {/* Video & Landmark Canvas */}
         {!isMinimized && (
-          <div className="relative w-full h-44 bg-slate-950 flex items-center justify-center overflow-hidden">
+          <div className="relative w-full h-40 bg-slate-950 flex items-center justify-center overflow-hidden">
             {isLoadingModel && (
-              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/90 gap-2 text-xs text-cyan-300">
-                <RefreshCw className="w-6 h-6 animate-spin text-cyan-400" />
-                <span>BOOTING NEURAL AI...</span>
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/80 gap-2 text-xs text-slate-300">
+                <RefreshCw className="w-5 h-5 animate-spin text-sky-400" />
+                <span className="text-[11px]">Loading vision model...</span>
               </div>
             )}
 
             {cameraError ? (
               <div className="p-4 text-center text-rose-400 text-xs space-y-2">
-                <AlertCircle className="w-6 h-6 mx-auto" />
-                <p className="font-bold">{cameraError}</p>
+                <AlertCircle className="w-5 h-5 mx-auto text-rose-400" />
+                <p className="font-medium text-[11px]">{cameraError}</p>
                 <button
                   onClick={() => startCamera()}
-                  className="px-3 py-1 rounded bg-rose-950 border border-rose-500/40 text-[10px] text-rose-200 hover:bg-rose-900 transition-colors"
+                  className="px-2.5 py-1 rounded-lg bg-rose-950/80 border border-rose-500/30 text-[10px] text-rose-200 hover:bg-rose-900 transition-colors"
                 >
-                  RETRY WEBCAM ACCESS
+                  Retry Camera
                 </button>
               </div>
             ) : (
@@ -366,51 +359,38 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
                   className="w-full h-full object-cover -scale-x-100 opacity-60"
                 />
 
-                {/* Glowing 2D Landmark Overlay */}
+                {/* Clean Landmark Overlay */}
                 <canvas
                   ref={canvasRef}
                   className="absolute inset-0 w-full h-full pointer-events-none z-10"
                 />
               </>
             )}
-
-            {/* Scanline Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-cyan-400/5 to-transparent pointer-events-none animate-scanline" />
           </div>
         )}
 
-        {/* Live Diagnostics & Gesture State */}
-        <div className="px-3 py-2 border-t border-cyan-500/30 bg-cyan-950/50 space-y-1 text-[10px] text-cyan-300">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <Activity className="w-3 h-3 text-emerald-400" />
-              <span>FPS: <strong className="text-emerald-400">{telemetry.fps}</strong></span>
-            </div>
-            <div>
-              <span>HANDS: <strong className="text-cyan-200">{telemetry.handsDetected}</strong></span>
-            </div>
-            <div>
-              <span className="px-1.5 py-0.5 rounded bg-cyan-900/60 border border-cyan-400/30 font-bold">
-                {modelLoaded ? 'AI ONLINE' : 'STANDBY'}
-              </span>
-            </div>
+        {/* Diagnostics & Posture Bar */}
+        <div className="px-3.5 py-2 border-t border-white/10 bg-slate-950/40 text-[11px] text-slate-400 flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <Activity className="w-3 h-3 text-emerald-400" />
+            <span>{telemetry.fps} fps</span>
+            <span className="text-slate-600">&bull;</span>
+            <span>{telemetry.handsDetected > 0 ? `${telemetry.handsDetected} hand active` : 'No hands'}</span>
           </div>
 
-          {/* Current Posture indicator */}
-          <div className="flex items-center justify-between text-[9px] pt-1 border-t border-cyan-500/20 text-cyan-400/80">
-            <span>POSTURE:</span>
-            <span className={`font-bold px-1.5 py-0.2 rounded ${
+          <div>
+            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-md ${
               telemetry.handPosture === 'PINCH'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20'
                 : telemetry.handPosture === 'OPEN_PALM'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
                 : 'text-slate-500'
             }`}>
               {telemetry.handPosture === 'PINCH'
-                ? 'PINCH (GRAB/ZOOM)'
+                ? 'Pinch'
                 : telemetry.handPosture === 'OPEN_PALM'
-                ? 'OPEN PALM (SWIPE)'
-                : 'WAITING FOR HAND'}
+                ? 'Palm'
+                : 'Ready'}
             </span>
           </div>
         </div>
