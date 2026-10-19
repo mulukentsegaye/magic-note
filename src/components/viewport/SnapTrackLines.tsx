@@ -251,7 +251,7 @@ export const SnapTrackLines: React.FC = () => {
                 {/* Center pip */}
                 <div
                   className={`w-1.5 h-1.5 rounded-full ${
-                    isActive ? 'bg-sky-300 animate-ping' : 'bg-white/40'
+                    isActive ? 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]' : 'bg-white/40'
                   }`}
                 />
               </div>
