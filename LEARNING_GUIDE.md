@@ -110,10 +110,44 @@ Where smoothing factor $\alpha = 0.12$. This guarantees butter-smooth 60 FPS tra
 
 ---
 
-## 5. Milestone Progress Log
+## 5. Computer Vision & MediaPipe Hand Tracking Pipeline
+
+### 5.1 WebRTC Camera Capture Pipeline
+The video pipeline requests access to the user's front-facing camera via `navigator.mediaDevices.getUserMedia`:
+- Resolution: $640 \times 480$ (ideal aspect ratio balancing landmark precision and WASM inference speed).
+- Frame rate: targeting 60 FPS.
+- CSS `-scale-x-100` reflection mirrors the camera stream so moving the user's right hand corresponds to motion toward the right of the screen.
+
+### 5.2 The 21 3D Hand Landmarks
+MediaPipe's `HandLandmarker` model outputs 21 landmarks per detected hand in normalized coordinates $[0.0, 1.0]$:
+```
+           8 (Index Tip)    12 (Middle Tip)   16 (Ring Tip)   20 (Pinky Tip)
+           |                |                 |               |
+           7 (DIP)          11 (DIP)          15 (DIP)        19 (DIP)
+           |                |                 |               |
+4 (Thumb)  6 (PIP)          10 (PIP)          14 (PIP)        18 (PIP)
+ \         |                |                 |               |
+  3 (IP)   5 (Index MCP)----9 (Middle MCP)---13 (Ring MCP)---17 (Pinky MCP)
+   \       |               /                 /               /
+    2 (MCP)\              /                 /               /
+     \      \            /                 /               /
+      1 (CMC)\          /                 /               /
+        \     \        /                 /               /
+         \-----\------0 (Wrist)---------/---------------/
+```
+
+### 5.3 2D Overlay Rendering & Bone Graph
+On every video frame update:
+1. Coordinates are mirrored: $X_{\text{canvas}} = (1 - x_{\text{landmark}}) \times \text{width}$.
+2. Glowing cyan vector lines are drawn connecting adjacent phalanges across `HAND_CONNECTIONS`.
+3. Landmark joints are rendered with radial glowing circles, distinguishing the Thumb Tip (`4`) and Index Tip (`8`) for pinch feedback.
+
+---
+
+## 6. Milestone Progress Log
 
 - [x] **Milestone 1:** Project Scaffolding, Git Connection to `muluken12gg/magic-note`, J.A.R.V.I.S. HUD Dark Theme, Initial Documentation.
 - [x] **Milestone 2:** 360° 3D Holographic Snap-Track Engine (Keyboard/Mouse First).
-- [ ] **Milestone 3:** Webcam Feed & MediaPipe Hand Tracking HUD Overlay.
+- [x] **Milestone 3:** Webcam Feed & MediaPipe Hand Tracking HUD Overlay.
 - [ ] **Milestone 4:** 4-Way Gesture Kinematics, Pinch Zoom & Free 360° Orbit Grab.
 - [ ] **Milestone 5:** LocalStorage Persistence, Editability, Build Verification & Final Polish.
