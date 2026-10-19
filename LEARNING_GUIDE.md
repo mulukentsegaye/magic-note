@@ -7,17 +7,12 @@
 
 Traditional productivity software traps human thinking in 2D grids, linear lists, or infinite flat canvases where users quickly lose context in empty whitespace. 
 
-Inspired by Tony Stark’s holographic user interface in the *Iron Man* franchise, this system replaces the arbitrary 2D canvas with a **Hybrid 360° 3D Holographic Cylindrical/Spherical Carousel + Snap-Track Spatial Board**.
-
-### Core Architecture Tenets:
-1. **Spatial Anchoring (Cognitive Map):** Rather than infinite drift, notes are anchored to an orbital ring around the user at discrete angular slots ($\theta$) and vertical category/sub-note tracks ($Y$ / $\phi$). The user is always situated at the center of the constellation.
-2. **Dual-Perspective Interaction:**
-   - **Snap-Track Mode (Zoomed In / Default):** The active card is pulled directly into focus for distraction-free reading, editing, and execution. Peripheral cards remain visible in 3D perspective along glowing orbital tracks.
-   - **Constellation Overview Mode (Zoomed Out):** Pulling out zooms the camera back, presenting the entire 360° 3D project model. The user can freely inspect and rotate the constellation in 3D space before snapping back to an active note.
-3. **Natural Spatial Gestures:** Frictionless webcam-based hand tracking using computer vision and machine learning:
-   - 4-Way Swipe Kinematics (Left/Right/Up/Down along snap tracks).
-   - Bimanual / Single-Hand Pinch-to-Zoom (expanding hands to zoom in, contracting to zoom out).
-   - 3D Holographic Grab & Rotate in overview mode.
+Inspired by Tony Stark’s holographic user interface in the *Iron Man* franchise, this system replaces the arbitrary 2D canvas with a **Hybrid 360° 3D Holographic Cylindrical/Spherical Carousel + Snap-Track Spatial Board**:
+- **Spatial Anchoring (Cognitive Map):** Rather than infinite drift, notes are anchored to an orbital ring around the user at discrete angular slots ($\theta$) and vertical category/sub-note tracks ($Y$ / $\phi$). The user is always situated at the center of the constellation.
+- **Dual-Perspective Interaction:**
+  - **Snap-Track Mode (Zoomed In / Default):** The active card is pulled directly into focus for distraction-free reading, editing, and execution. Peripheral cards remain visible in 3D perspective along glowing orbital tracks.
+  - **Constellation Overview Mode (Zoomed Out):** Pulling out zooms the camera back, presenting the entire 360° 3D project model. The user can freely inspect and rotate the constellation in 3D space before snapping back to an active note.
+- **Natural Spatial Gestures:** Frictionless webcam-based hand tracking using computer vision and machine learning (MediaPipe 21 landmarks).
 
 ---
 
@@ -35,9 +30,9 @@ Inspired by Tony Stark’s holographic user interface in the *Iron Man* franchis
 In CSS 3D environments, `backdrop-filter: blur(...)` forces the browser compositor to perform expensive multi-pass offscreen frame buffer reads and Gaussian convolution passes for every card on every animation frame. When combined with real-time MediaPipe hand landmark inference (which utilizes GPU/WASM), backdrop blur causes severe frame drops (dropping from 60 FPS to 15-20 FPS).
 
 **Our High-Performance Solution:**
-- High-contrast, semi-transparent HUD panels (`bg-slate-950/90` or `rgba(3, 7, 18, 0.88)`).
+- High-contrast, semi-transparent HUD panels (`bg-slate-950/95` or `rgba(3, 7, 18, 0.90)`).
 - Glowing cyan borders (`border-cyan-400/50`) and subtle box-shadows (`box-shadow: 0 0 15px rgba(0, 243, 255, 0.3)`).
-- Crisp SVG vector snap-track lines.
+- Crisp SVG/Canvas vector snap-track lines.
 - Hardware-accelerated CSS `transform` and `opacity` properties only (`will-change: transform`).
 
 ---
@@ -67,7 +62,7 @@ magic-note/
 │   │   ├── viewport/
 │   │   │   ├── HolographicStage.tsx   # 3D CSS transform engine and orbital cylinder
 │   │   │   ├── HolographicCard.tsx    # Individual 3D note card with HUD controls & editing
-│   │   │   └── SnapTrackLines.tsx     # Glowing SVG/Canvas 3D snap-track orbital connectors
+│   │   │   └── SnapTrackLines.tsx     # Glowing 3D snap-track orbital rings & vertical lasers
 │   │   ├── hud/
 │   │   │   ├── TopHeader.tsx          # System telemetry, clock, active note metrics
 │   │   │   ├── BottomControls.tsx     # Navigation hints, mode switcher, note creator
@@ -87,31 +82,38 @@ magic-note/
 In a 360° holographic ring, each card position is defined by three parameters:
 - **Horizontal Orbit Slot Angle ($\theta$):**
   $$\theta = \text{slotIndex} \times \left(\frac{360^\circ}{N}\right)$$
-  Where $N$ is the total number of horizontal slots (e.g. 8 slots spaced at $45^\circ$).
-- **Radius ($R$):** The distance from the center origin $(0, 0, 0)$ to each card along the Z-axis (typically $650\text{px} - 800\text{px}$).
+  Where $N = 8$ slots spaced evenly at $45^\circ$ ($0^\circ, 45^\circ, 90^\circ, 135^\circ, 180^\circ, 225^\circ, 270^\circ, 315^\circ$).
+- **Radius ($R$):** The distance from the center origin $(0, 0, 0)$ to each card along the Z-axis ($R = 750\text{px}$).
 - **Vertical Level Elevation ($Y$):**
-  $$Y = \text{level} \times \Delta Y$$
-  Where $\text{level} \in \{-1, 0, 1\}$ and $\Delta Y = 360\text{px}$.
+  $$Y = -\text{level} \times \Delta Y$$
+  Where $\text{level} \in \{-1, 0, 1\}$ and $\Delta Y = 360\text{px}$. Note that in screen coordinates, negative Y moves upward.
 
 ### 4.2 Card Transform in CSS 3D Space
-To place a card on the 360° ring facing the center viewer:
+To place a card on the 360° ring facing inward toward the center origin:
 $$\mathbf{T}_{\text{card}} = \text{rotateY}(\theta) \cdot \text{translateZ}(R) \cdot \text{translateY}(Y)$$
 
-### 4.3 Camera Snap-Track Navigation Math
-Rather than moving a physical camera object in CSS, we invert the transform on the world stage (`.stage-3d`):
-$$\mathbf{T}_{\text{world}} = \text{translateZ}(\text{Zoom}) \cdot \text{rotateX}(-\text{pitch}) \cdot \text{rotateY}(-\text{yaw})$$
+Because the card is rotated first by $\theta$ around the origin, its local Z-axis is directed outward radially. Applying $\text{translateZ}(R)$ pushes the card along this radius to the cylinder perimeter.
 
-When the user snaps to card $i$ at level $L$:
-- $\text{targetYaw} = \theta_i = i \times \left(\frac{360^\circ}{N}\right)$
-- $\text{targetPitch} = L \times 12^\circ$
-- $\text{targetZoom} = 0\text{px}$ (Snap-Track close-up) or $-800\text{px}$ (Constellation overview)
+### 4.3 World Stage Transform & Camera Inversion
+In CSS 3D, there is no physical camera primitive. Instead, camera motion is produced by applying the inverse camera transformation matrix $\mathbf{T}_{\text{cam}}^{-1}$ to the world container (`.stage-3d`):
+$$\mathbf{T}_{\text{stage}} = \text{translateZ}(\text{Zoom}) \cdot \text{rotateX}(\text{pitch}) \cdot \text{rotateY}(\text{yaw})$$
+
+- **Continuous 360° Yaw:**
+  When rotating right, $\text{targetYaw}$ decrements by $45^\circ$ continuously (e.g. $0^\circ \to -45^\circ \to -90^\circ \to \dots \to -360^\circ$). By accumulating the angle continuously rather than wrapping modulo 360 immediately in CSS, CSS transitions and requestAnimationFrame LERP loops never glitch or spin in the reverse direction.
+- **Vertical Track Pitch & Elevation:**
+  When navigating to an upper sub-track ($\text{level} = 1$), pitch tilts slightly ($-15^\circ$) so the upper card enters the focal sweet spot.
+
+### 4.4 Linear Interpolation (LERP) Smoothing
+Every frame inside `requestAnimationFrame`, the stage camera angles are interpolated toward their targets:
+$$\text{current} \leftarrow \text{current} + (\text{target} - \text{current}) \times \alpha$$
+Where smoothing factor $\alpha = 0.12$. This guarantees butter-smooth 60 FPS transitions without harsh jarring stops.
 
 ---
 
 ## 5. Milestone Progress Log
 
 - [x] **Milestone 1:** Project Scaffolding, Git Connection to `muluken12gg/magic-note`, J.A.R.V.I.S. HUD Dark Theme, Initial Documentation.
-- [ ] **Milestone 2:** 360° 3D Holographic Snap-Track Engine (Keyboard/Mouse First).
+- [x] **Milestone 2:** 360° 3D Holographic Snap-Track Engine (Keyboard/Mouse First).
 - [ ] **Milestone 3:** Webcam Feed & MediaPipe Hand Tracking HUD Overlay.
 - [ ] **Milestone 4:** 4-Way Gesture Kinematics, Pinch Zoom & Free 360° Orbit Grab.
 - [ ] **Milestone 5:** LocalStorage Persistence, Editability, Build Verification & Final Polish.
