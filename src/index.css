@@ -9,13 +9,13 @@
 body {
   margin: 0;
   padding: 0;
-  background-color: #030712;
+  background-color: #090d16;
   overflow: hidden;
   user-select: none;
-  font-family: 'Rajdhani', sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* 3D Holographic Perspective Stage */
+/* 3D Spatial Perspective Stage */
 .viewport-3d {
   perspective: 1200px;
   perspective-origin: 50% 50%;
@@ -40,45 +40,40 @@ body {
   -webkit-backface-visibility: hidden;
 }
 
-/* J.A.R.V.I.S. Hologram Cyber Grid Floor & Ambience */
-.hologram-grid {
-  background-image: 
-    radial-gradient(circle at 50% 50%, rgba(0, 243, 255, 0.12) 0%, transparent 65%),
-    linear-gradient(to right, rgba(0, 243, 255, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 243, 255, 0.07) 1px, transparent 1px);
-  background-size: 100% 100%, 40px 40px, 40px 40px;
+/* Modern Spatial Ambience & Subtle Atmosphere */
+.spatial-canvas-bg {
+  background: 
+    radial-gradient(circle at 50% 40%, rgba(56, 189, 248, 0.05) 0%, transparent 60%),
+    radial-gradient(circle at 80% 20%, rgba(99, 102, 241, 0.04) 0%, transparent 50%),
+    #090d16;
 }
 
-.hologram-floor {
-  background-image:
-    radial-gradient(circle at 50% 50%, rgba(0, 243, 255, 0.25) 0%, transparent 70%),
-    linear-gradient(0deg, rgba(0, 243, 255, 0.15) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 243, 255, 0.15) 1px, transparent 1px);
-  background-size: 100% 100%, 60px 60px, 60px 60px;
+/* Minimalist Spatial Orbit Ring in 3D */
+.spatial-ring {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 50%;
+  transform-style: preserve-3d;
+  box-shadow: 0 0 40px rgba(56, 189, 248, 0.03);
+}
+
+.spatial-floor-glow {
+  background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.06) 0%, transparent 70%);
   transform: rotateX(85deg) translateZ(-450px);
   transform-style: preserve-3d;
 }
 
-/* Glowing Holographic Ring Track in 3D */
-.orbital-ring {
-  border: 1.5px dashed rgba(0, 243, 255, 0.4);
-  border-radius: 50%;
-  transform-style: preserve-3d;
-  box-shadow: 0 0 25px rgba(0, 243, 255, 0.2), inset 0 0 25px rgba(0, 243, 255, 0.15);
-}
-
-/* Custom Hologram Scrollbars */
+/* Modern Clean Scrollbars */
 ::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(3, 7, 18, 0.8);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 243, 255, 0.4);
-  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 243, 255, 0.8);
+  background: rgba(255, 255, 255, 0.3);
 }

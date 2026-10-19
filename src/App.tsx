@@ -3,6 +3,7 @@ import { BottomControls } from './components/hud/BottomControls';
 import { HolographicStage } from './components/viewport/HolographicStage';
 import { NoteEditorModal } from './components/modals/NoteEditorModal';
 import { VisionHUD } from './components/hud/VisionHUD';
+import { GestureAlert } from './components/hud/GestureAlert';
 import { useHandGestures } from './hooks/useHandGestures';
 
 export default function App() {
@@ -17,6 +18,9 @@ export default function App() {
       <main className="relative flex-1 w-full h-full overflow-hidden flex items-center justify-center z-10">
         <HolographicStage />
       </main>
+
+      {/* Real-time Gesture Execution Alert Banner */}
+      <GestureAlert />
 
       {/* Bottom HUD Controls Bar */}
       <BottomControls />

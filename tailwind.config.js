@@ -7,35 +7,28 @@ export default {
   theme: {
     extend: {
       colors: {
-        jarvis: {
-          cyan: '#00f3ff',
-          blue: '#0066ff',
-          glow: '#00f3ff88',
-          dark: '#030712',
-          panel: 'rgba(3, 7, 18, 0.85)',
-          border: 'rgba(0, 243, 255, 0.35)',
-          amber: '#f59e0b',
+        brand: {
+          50: '#f0f9ff',
+          100: '#e0f2fe',
+          400: '#38bdf8',
+          500: '#0ea5e9',
+          600: '#0284c7',
+        },
+        surface: {
+          dark: '#090d16',
+          panel: 'rgba(15, 23, 42, 0.75)',
+          border: 'rgba(255, 255, 255, 0.08)',
         }
       },
       fontFamily: {
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
-        display: ['"Rajdhani"', 'system-ui', 'sans-serif'],
+        sans: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       boxShadow: {
-        'hologram': '0 0 15px rgba(0, 243, 255, 0.3), inset 0 0 15px rgba(0, 243, 255, 0.15)',
-        'hologram-active': '0 0 30px rgba(0, 243, 255, 0.6), inset 0 0 20px rgba(0, 243, 255, 0.25)',
-        'hologram-glow': '0 0 40px rgba(0, 243, 255, 0.5)',
+        'glass': '0 8px 32px 0 rgba(0, 0, 0, 0.37)',
+        'card-active': '0 0 0 1px rgba(56, 189, 248, 0.4), 0 20px 40px -15px rgba(14, 165, 233, 0.25)',
+        'card-subtle': '0 10px 30px -10px rgba(0, 0, 0, 0.5)',
       },
-      animation: {
-        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-        'scanline': 'scanline 8s linear infinite',
-      },
-      keyframes: {
-        scanline: {
-          '0%': { transform: 'translateY(-100%)' },
-          '100%': { transform: 'translateY(1000%)' },
-        }
-      }
     },
   },
   plugins: [],

@@ -6,66 +6,68 @@ import { Landmark2D } from '../types';
 export function useHandGestures() {
   const engineRef = useRef<GestureEngine>(new GestureEngine());
 
-  const { 
-    navigateSlot, 
-    navigateLevel, 
-    setZoom, 
-    orbitCameraDelta, 
-    updateTelemetry,
-    viewMode,
-    camera
-  } = useStore();
-
   const handleLandmarks = useCallback((handsLandmarks: Landmark2D[][], timestamp: number) => {
-    const isOverview = viewMode === 'constellation';
+    const state = useStore.getState();
+    const isOverview = state.viewMode === 'constellation';
     const result = engineRef.current.processFrame(handsLandmarks, timestamp, isOverview);
 
-    // Update telemetry state for HUD badges & diagnostics
-    updateTelemetry({
-      activeGesture: result.gesture,
-      confidence: result.confidence,
-      velocity: result.velocity,
-      pinchDistance: result.pinchDistance,
-      handsDetected: result.handsDetected,
-      lastGestureTime: result.gesture !== 'IDLE' ? timestamp : undefined,
-    });
+    let gestureActionDesc: string | undefined = undefined;
 
-    // Execute corresponding 3D spatial kinematics
+    // Execute corresponding 3D spatial kinematics directly via store state actions
     switch (result.gesture) {
       case 'SWIPE_LEFT':
-        navigateSlot('left');
+        state.navigateSlot('left');
+        gestureActionDesc = 'SWIPE LEFT ◄ (PREV SLOT)';
         break;
 
       case 'SWIPE_RIGHT':
-        navigateSlot('right');
+        state.navigateSlot('right');
+        gestureActionDesc = 'SWIPE RIGHT ► (NEXT SLOT)';
         break;
 
       case 'SWIPE_UP':
-        navigateLevel('up');
+        state.navigateLevel('up');
+        gestureActionDesc = 'TRACK UP ▲ (UPPER LEVEL)';
         break;
 
       case 'SWIPE_DOWN':
-        navigateLevel('down');
+        state.navigateLevel('down');
+        gestureActionDesc = 'TRACK DOWN ▼ (LOWER LEVEL)';
         break;
 
       case 'PINCH_ZOOM_IN':
-        setZoom(camera.targetZoom + 45);
+        state.setZoom(state.camera.targetZoom + 35);
+        gestureActionDesc = 'PINCH ZOOM IN ⊕';
         break;
 
       case 'PINCH_ZOOM_OUT':
-        setZoom(camera.targetZoom - 45);
+        state.setZoom(state.camera.targetZoom - 35);
+        gestureActionDesc = 'PINCH ZOOM OUT ⊖';
         break;
 
       case 'ORBIT_GRAB':
         if (result.dragDelta) {
-          orbitCameraDelta(result.dragDelta.dx, result.dragDelta.dy);
+          state.orbitCameraDelta(result.dragDelta.dx, result.dragDelta.dy);
+          gestureActionDesc = '360° ORBIT GRAB ⟳';
         }
         break;
 
       default:
         break;
     }
-  }, [navigateSlot, navigateLevel, setZoom, orbitCameraDelta, updateTelemetry, viewMode, camera.targetZoom]);
+
+    // Update telemetry state for HUD badges & real-time diagnostics
+    state.updateTelemetry({
+      activeGesture: result.gesture,
+      confidence: result.confidence,
+      velocity: result.velocity,
+      pinchDistance: result.pinchDistance,
+      handsDetected: result.handsDetected,
+      handPosture: result.handPosture,
+      lastGestureTime: result.gesture !== 'IDLE' ? timestamp : state.telemetry.lastGestureTime,
+      lastGestureAction: gestureActionDesc || state.telemetry.lastGestureAction,
+    });
+  }, []);
 
   return {
     handleLandmarks,

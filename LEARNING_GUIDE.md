@@ -217,3 +217,27 @@ The complete state flow is managed with Zustand:
 - [x] **Milestone 3:** Webcam Feed & MediaPipe Hand Tracking HUD Overlay.
 - [x] **Milestone 4:** 4-Way Gesture Kinematics, Pinch Zoom & Free 360° Orbit Grab.
 - [x] **Milestone 5:** LocalStorage Persistence, Editability, Build Verification & Final Polish.
+
+
+---
+
+## 9. Gesture Engine Troubleshooting & Optimization Case Study
+
+### 9.1 The False-Pinch Lockout Problem
+During initial real-world testing, users observed that swiping gestures failed to trigger. Root cause analysis revealed a subtle mathematical trap in raw Euclidean distance checks:
+- At normalized webcam distances, a relaxed, open hand frequently exhibits a 2D projected distance between Thumb Tip (`4`) and Index Tip (`8`) of $0.040 - 0.052$.
+- When a fixed Euclidean threshold of $0.055$ was applied, an open hand was constantly classified as `isPinching = true`.
+- Because swipe kinematics were guarded behind `!isPinching`, the swipe detection loop was continuously short-circuited into `IDLE`.
+
+### 9.2 The Solution: Scale-Invariant Pinch Ratio & Palm Center of Mass
+To permanently resolve this:
+1. **Palm Scale Normalization:**
+   $$\text{palmScale} = \|\mathbf{p}_{\text{wrist}} - \mathbf{p}_{\text{middle\_mcp}}\|$$
+   $$\text{pinchRatio} = \frac{\|\mathbf{p}_{\text{thumb\_tip}} - \mathbf{p}_{\text{index\_tip}}\|}{\text{palmScale}}$$
+   A pinch is only declared if fingertips are truly touching ($d < 0.038$ or $\text{pinchRatio} < 0.32$).
+2. **Palm Center of Mass Kinematics:**
+   Rather than tracking the erratic tip of the index finger (`8`), velocity vectors are computed using the stable geometric center of the palm:
+   $$\mathbf{P}_{\text{palm}} = \frac{\mathbf{p}_0 + \mathbf{p}_5 + \mathbf{p}_9 + \mathbf{p}_{17}}{4}$$
+   This eliminates false velocity spikes caused by finger twitches and produces buttery-smooth directional velocity vectors $(v_x, v_y)$.
+3. **GPU-to-CPU Fallback:**
+   `HandLandmarker` attempts high-performance WebGL/WebGPU acceleration first, and automatically catches delegate exceptions to fall back to the CPU delegate without breaking the video loop.

@@ -41,6 +41,8 @@ export interface GestureTelemetry {
   pinchDistance: number;
   fps: number;
   lastGestureTime: number;
+  handPosture?: 'OPEN_PALM' | 'PINCH' | 'FIST' | 'NONE';
+  lastGestureAction?: string;
 }
 
 export interface Landmark2D {

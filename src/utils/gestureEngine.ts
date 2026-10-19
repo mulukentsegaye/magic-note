@@ -18,7 +18,11 @@ export const HAND_CONNECTIONS: [number, number][] = [
 
 export interface HandSample {
   timestamp: number;
-  landmarks: Landmark2D[];
+  palm: { x: number; y: number };
+  thumbTip: Landmark2D;
+  indexTip: Landmark2D;
+  isPinching: boolean;
+  pinchDist: number;
 }
 
 export interface GestureDetectionResult {
@@ -28,26 +32,25 @@ export interface GestureDetectionResult {
   pinchDistance: number;
   handsDetected: number;
   dragDelta?: { dx: number; dy: number };
+  handPosture?: 'OPEN_PALM' | 'PINCH' | 'FIST' | 'NONE';
 }
 
 /**
- * 4-Way Gesture Kinematics & Pinch Engine
+ * Robust 4-Way Gesture Kinematics & Spatial Pinch Engine
  */
 export class GestureEngine {
-  private history: HandSample[][] = []; // rolling history of frames (up to 2 hands per frame)
+  // Rolling sample history
+  private history: HandSample[][] = [];
   private lastTriggerTime = 0;
-  private readonly cooldownMs = 700; // 700ms debounce cooldown to prevent return swipe triggers
-  private readonly historyWindowMs = 180; // rolling 180ms velocity window
-  private readonly swipeVelocityThreshold = 1.1; // normalized screen units per second
-  private readonly pinchThreshold = 0.055; // Euclidean distance in normalized coords between thumb tip & index tip
-  
-  // Previous pinch state for zoom tracking
+  private readonly cooldownMs = 600; // 600ms cooldown to eliminate return bounce
+  private readonly historyWindowMs = 200; // 200ms rolling window for velocity vectors
+  private readonly swipeVelocityThreshold = 0.38; // normalized units/sec (accessible, natural hand speed)
+  private readonly minDisplacementThreshold = 0.055; // 5.5% screen distance
+
+  // Bimanual & Orbit tracking
   private prevBimanualDistance: number | null = null;
   private prevGrabPos: { x: number; y: number } | null = null;
 
-  /**
-   * Resets gesture tracker states
-   */
   public reset(): void {
     this.history = [];
     this.lastTriggerTime = 0;
@@ -56,24 +59,59 @@ export class GestureEngine {
   }
 
   /**
-   * Processes a new video frame containing 0, 1, or 2 hands.
+   * Calculates palm center of mass from landmarks 0 (wrist), 5, 9, 17 (metacarpals)
+   */
+  private getPalmCenter(hand: Landmark2D[]): { x: number; y: number } {
+    const p0 = hand[0] || { x: 0.5, y: 0.5 };
+    const p5 = hand[5] || p0;
+    const p9 = hand[9] || p0;
+    const p17 = hand[17] || p0;
+    return {
+      x: (p0.x + p5.x + p9.x + p17.x) / 4,
+      y: (p0.y + p5.y + p9.y + p17.y) / 4,
+    };
+  }
+
+  /**
+   * Detects if hand is genuinely pinching using normalized scale invariant ratio
+   */
+  private checkPinch(hand: Landmark2D[]): { isPinching: boolean; dist: number; pinchCenter: { x: number; y: number } } {
+    const thumb = hand[4] || { x: 0, y: 0 };
+    const index = hand[8] || { x: 0, y: 0 };
+    const wrist = hand[0] || { x: 0, y: 0 };
+    const middleMcp = hand[9] || { x: 0, y: 0 };
+
+    const dist = euclideanDistance(thumb, index);
+    const palmScale = Math.max(0.04, euclideanDistance(wrist, middleMcp));
+    const ratio = dist / palmScale;
+
+    // Strict pinch check: fingertips must be physically touching or within 30% of palm length
+    const isPinching = dist < 0.038 || (ratio < 0.32 && dist < 0.055);
+
+    return {
+      isPinching,
+      dist,
+      pinchCenter: {
+        x: (thumb.x + index.x) / 2,
+        y: (thumb.y + index.y) / 2,
+      },
+    };
+  }
+
+  /**
+   * Main per-frame gesture recognition processor
    */
   public processFrame(
-    handsLandmarks: Landmark2D[][], 
+    handsLandmarks: Landmark2D[][],
     timestamp: number,
     isOverviewMode: boolean
   ): GestureDetectionResult {
     const handsDetected = handsLandmarks.length;
 
-    // Prune history older than historyWindowMs
-    this.history = this.history.filter(h => timestamp - (h[0]?.timestamp ?? 0) < this.historyWindowMs);
-
-    // Record current sample
-    const currentFrameSamples: HandSample[] = handsLandmarks.map(landmarks => ({
-      timestamp,
-      landmarks,
-    }));
-    this.history.push(currentFrameSamples);
+    // Prune history older than window
+    this.history = this.history.filter(
+      (h) => h[0] && timestamp - h[0].timestamp < this.historyWindowMs
+    );
 
     if (handsDetected === 0) {
       this.prevBimanualDistance = null;
@@ -84,67 +122,66 @@ export class GestureEngine {
         velocity: { x: 0, y: 0 },
         pinchDistance: 0,
         handsDetected: 0,
+        handPosture: 'NONE',
       };
     }
 
-    const now = timestamp;
-    const canTriggerDiscrete = (now - this.lastTriggerTime) > this.cooldownMs;
-
-    // Check for Pinch state on each detected hand
-    const pinchStates = handsLandmarks.map(hand => {
-      const thumbTip = hand[4];
-      const indexTip = hand[8];
-      if (!thumbTip || !indexTip) {
-        return { isPinching: false, distance: 1.0, pinchCenter: { x: 0.5, y: 0.5 } };
-      }
-      const dist = euclideanDistance(thumbTip, indexTip);
+    // Process each detected hand
+    const frameSamples: HandSample[] = handsLandmarks.map((hand) => {
+      const palm = this.getPalmCenter(hand);
+      const pinch = this.checkPinch(hand);
       return {
-        isPinching: dist < this.pinchThreshold,
-        distance: dist,
-        pinchCenter: {
-          x: (thumbTip.x + indexTip.x) / 2,
-          y: (thumbTip.y + indexTip.y) / 2,
-        }
+        timestamp,
+        palm,
+        thumbTip: hand[4] || { x: 0, y: 0 },
+        indexTip: hand[8] || { x: 0, y: 0 },
+        isPinching: pinch.isPinching,
+        pinchDist: pinch.dist,
       };
     });
 
-    const primaryHandPinch = pinchStates[0];
+    this.history.push(frameSamples);
+
+    const primaryHand = handsLandmarks[0];
+    const primaryPinch = this.checkPinch(primaryHand);
+    const handPosture = primaryPinch.isPinching ? 'PINCH' : 'OPEN_PALM';
 
     // =========================================================================
     // 1. BIMANUAL PINCH-TO-ZOOM (Two Hands Detected & Both Pinching)
     // =========================================================================
     if (handsDetected >= 2) {
-      const hand1 = pinchStates[0];
-      const hand2 = pinchStates[1];
+      const pinch1 = this.checkPinch(handsLandmarks[0]);
+      const pinch2 = this.checkPinch(handsLandmarks[1]);
 
-      // If both hands are in pinch position
-      if (hand1.isPinching && hand2.isPinching) {
-        const currentInterHandDist = euclideanDistance(hand1.pinchCenter, hand2.pinchCenter);
+      if (pinch1.isPinching && pinch2.isPinching) {
+        const interHandDist = euclideanDistance(pinch1.pinchCenter, pinch2.pinchCenter);
 
         if (this.prevBimanualDistance !== null) {
-          const deltaDist = currentInterHandDist - this.prevBimanualDistance;
-          this.prevBimanualDistance = currentInterHandDist;
+          const delta = interHandDist - this.prevBimanualDistance;
+          this.prevBimanualDistance = interHandDist;
 
-          // Significant expansion (zoom in) or contraction (zoom out)
-          if (deltaDist > 0.015) {
+          // Spread apart = Zoom In, Bring together = Zoom Out
+          if (delta > 0.008) {
             return {
               gesture: 'PINCH_ZOOM_IN',
-              confidence: 0.9,
-              velocity: { x: deltaDist * 10, y: 0 },
-              pinchDistance: currentInterHandDist,
+              confidence: 0.95,
+              velocity: { x: delta * 20, y: 0 },
+              pinchDistance: interHandDist,
               handsDetected: 2,
+              handPosture: 'PINCH',
             };
-          } else if (deltaDist < -0.015) {
+          } else if (delta < -0.008) {
             return {
               gesture: 'PINCH_ZOOM_OUT',
-              confidence: 0.9,
-              velocity: { x: deltaDist * 10, y: 0 },
-              pinchDistance: currentInterHandDist,
+              confidence: 0.95,
+              velocity: { x: delta * 20, y: 0 },
+              pinchDistance: interHandDist,
               handsDetected: 2,
+              handPosture: 'PINCH',
             };
           }
         } else {
-          this.prevBimanualDistance = currentInterHandDist;
+          this.prevBimanualDistance = interHandDist;
         }
       } else {
         this.prevBimanualDistance = null;
@@ -154,13 +191,11 @@ export class GestureEngine {
     }
 
     // =========================================================================
-    // 2. 360° FREE HOLOGRAM GRAB & ROTATE (Overview Mode + Single Hand Pinch Drag)
+    // 2. 360° FREE HOLOGRAM ORBIT GRAB (Overview Mode + Single Hand Pinch Drag)
     // =========================================================================
-    if (isOverviewMode && primaryHandPinch.isPinching) {
-      const grabPos = primaryHandPinch.pinchCenter;
+    if (isOverviewMode && primaryPinch.isPinching) {
+      const grabPos = primaryPinch.pinchCenter;
       if (this.prevGrabPos) {
-        // Mirrored coordinate dx & dy
-        // Moving hand right rotates cylinder right
         const dx = grabPos.x - this.prevGrabPos.x;
         const dy = grabPos.y - this.prevGrabPos.y;
         this.prevGrabPos = { x: grabPos.x, y: grabPos.y };
@@ -169,9 +204,10 @@ export class GestureEngine {
           gesture: 'ORBIT_GRAB',
           confidence: 0.95,
           velocity: { x: dx * 100, y: dy * 100 },
-          pinchDistance: primaryHandPinch.distance,
+          pinchDistance: primaryPinch.dist,
           handsDetected: 1,
-          dragDelta: { dx: dx * 280, dy: -dy * 220 }, // Angular degrees delta
+          dragDelta: { dx: dx * 320, dy: -dy * 260 }, // Smooth angular degree delta
+          handPosture: 'PINCH',
         };
       } else {
         this.prevGrabPos = { x: grabPos.x, y: grabPos.y };
@@ -179,8 +215,9 @@ export class GestureEngine {
           gesture: 'ORBIT_GRAB',
           confidence: 0.8,
           velocity: { x: 0, y: 0 },
-          pinchDistance: primaryHandPinch.distance,
+          pinchDistance: primaryPinch.dist,
           handsDetected: 1,
+          handPosture: 'PINCH',
         };
       }
     } else {
@@ -188,52 +225,87 @@ export class GestureEngine {
     }
 
     // =========================================================================
-    // 3. 4-DIRECTION VELOCITY SWIPES (Open Hand Navigation along Snap-Tracks)
+    // 3. SINGLE-HAND DEPTH/PINCH ZOOM (In Focus Mode, Pinch + Vertical Drag)
     // =========================================================================
-    // Only evaluate swipes when hand is NOT pinching and cooldown has elapsed
-    if (!primaryHandPinch.isPinching && this.history.length >= 3) {
-      const oldestFrame = this.history[0];
-      const newestFrame = this.history[this.history.length - 1];
+    if (!isOverviewMode && primaryPinch.isPinching && this.history.length >= 3) {
+      const oldest = this.history[0][0];
+      const newest = this.history[this.history.length - 1][0];
+      if (oldest && newest) {
+        const dt = (newest.timestamp - oldest.timestamp) / 1000;
+        const dy = newest.palm.y - oldest.palm.y;
+        if (dt > 0.05 && Math.abs(dy) > 0.035) {
+          // Pinch + pull down = zoom out; pinch + push up = zoom in
+          return {
+            gesture: dy < 0 ? 'PINCH_ZOOM_IN' : 'PINCH_ZOOM_OUT',
+            confidence: 0.85,
+            velocity: { x: 0, y: -dy / dt },
+            pinchDistance: primaryPinch.dist,
+            handsDetected: 1,
+            handPosture: 'PINCH',
+          };
+        }
+      }
+    }
 
-      if (oldestFrame[0] && newestFrame[0]) {
-        const pOld = oldestFrame[0].landmarks[8] || oldestFrame[0].landmarks[0]; // Index tip or wrist
-        const pNew = newestFrame[0].landmarks[8] || newestFrame[0].landmarks[0];
-        const dtSeconds = (newestFrame[0].timestamp - oldestFrame[0].timestamp) / 1000;
+    // =========================================================================
+    // 4. 4-DIRECTION VELOCITY SWIPES (Open Hand / Natural Palm Navigation)
+    // =========================================================================
+    const canTriggerDiscrete = timestamp - this.lastTriggerTime > this.cooldownMs;
 
-        if (dtSeconds > 0.05 && dtSeconds < 0.25) {
-          // In webcam space: x goes 0 (left) to 1 (right). In mirrored mode, moving hand to user's right increases x.
-          const vx = (pNew.x - pOld.x) / dtSeconds;
-          const vy = (pNew.y - pOld.y) / dtSeconds;
+    if (this.history.length >= 3) {
+      const oldest = this.history[0][0];
+      const newest = this.history[this.history.length - 1][0];
 
+      if (oldest && newest) {
+        const dt = (newest.timestamp - oldest.timestamp) / 1000;
+
+        if (dt >= 0.06 && dt <= 0.28) {
+          // Use Palm Center displacement for rock-solid stability
+          const dx = newest.palm.x - oldest.palm.x;
+          const dy = newest.palm.y - oldest.palm.y;
+
+          const vx = dx / dt;
+          const vy = dy / dt;
+
+          const absDx = Math.abs(dx);
+          const absDy = Math.abs(dy);
           const absVx = Math.abs(vx);
           const absVy = Math.abs(vy);
 
           if (canTriggerDiscrete) {
-            // Horizontal swipe dominance
-            if (absVx > this.swipeVelocityThreshold && absVx > absVy * 1.35) {
-              this.lastTriggerTime = now;
-              // Mirrored webcam: moving hand right (positive vx) -> SWIPE_RIGHT
+            // Horizontal Swipe Check (Left / Right)
+            if (
+              absDx >= this.minDisplacementThreshold &&
+              absVx >= this.swipeVelocityThreshold &&
+              absVx > absVy * 1.25
+            ) {
+              this.lastTriggerTime = timestamp;
               const swipeGesture: GestureType = vx > 0 ? 'SWIPE_RIGHT' : 'SWIPE_LEFT';
               return {
                 gesture: swipeGesture,
-                confidence: Math.min(1, absVx / 2),
+                confidence: Math.min(1, absVx / 1.2),
                 velocity: { x: vx, y: vy },
-                pinchDistance: primaryHandPinch.distance,
+                pinchDistance: primaryPinch.dist,
                 handsDetected,
+                handPosture: 'OPEN_PALM',
               };
             }
 
-            // Vertical swipe dominance
-            if (absVy > this.swipeVelocityThreshold && absVy > absVx * 1.35) {
-              this.lastTriggerTime = now;
-              // Screen Y: 0 is top, 1 is bottom. Moving hand up (negative vy) -> SWIPE_UP
+            // Vertical Swipe Check (Up / Down)
+            if (
+              absDy >= this.minDisplacementThreshold &&
+              absVy >= this.swipeVelocityThreshold &&
+              absVy > absVx * 1.25
+            ) {
+              this.lastTriggerTime = timestamp;
               const swipeGesture: GestureType = vy < 0 ? 'SWIPE_UP' : 'SWIPE_DOWN';
               return {
                 gesture: swipeGesture,
-                confidence: Math.min(1, absVy / 2),
+                confidence: Math.min(1, absVy / 1.2),
                 velocity: { x: vx, y: vy },
-                pinchDistance: primaryHandPinch.distance,
+                pinchDistance: primaryPinch.dist,
                 handsDetected,
+                handPosture: 'OPEN_PALM',
               };
             }
           }
@@ -242,8 +314,9 @@ export class GestureEngine {
             gesture: 'IDLE',
             confidence: 0,
             velocity: { x: vx, y: vy },
-            pinchDistance: primaryHandPinch.distance,
+            pinchDistance: primaryPinch.dist,
             handsDetected,
+            handPosture,
           };
         }
       }
@@ -253,8 +326,9 @@ export class GestureEngine {
       gesture: 'IDLE',
       confidence: 0,
       velocity: { x: 0, y: 0 },
-      pinchDistance: primaryHandPinch.distance,
+      pinchDistance: primaryPinch.dist,
       handsDetected,
+      handPosture,
     };
   }
 }
