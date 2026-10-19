@@ -50,6 +50,7 @@ magic-note/
 ├── tsconfig.node.json          # Node/Vite TypeScript configuration
 ├── vite.config.ts              # Vite bundler configuration
 ├── LEARNING_GUIDE.md           # This comprehensive technical guide
+├── README.md                   # Project overview & quick-start controls
 ├── src/
 │   ├── main.tsx                # React application bootstrapper
 │   ├── App.tsx                 # Master HUD layout and view orchestrator
@@ -180,10 +181,39 @@ The user spins the entire 360° structure in real time, inspects it from any ang
 
 ---
 
-## 7. Milestone Progress Log
+## 7. State Management Lifecycle & Persistence
+
+The complete state flow is managed with Zustand:
+```
++-------------------------------------------------------------+
+|                        ZUSTAND STORE                        |
+|  - notes: HolographicNote[]                                 |
+|  - activeSlotIndex (0..7)                                   |
+|  - activeLevel (-1..1)                                      |
+|  - camera: { yaw, pitch, zoom, targetYaw, targetPitch... }  |
+|  - telemetry: { activeGesture, confidence, velocity... }     |
++--------------+------------------------------+---------------+
+               |                              |
+               v                              v
+    +--------------------+        +-----------------------+
+    |   UI & 3D Stage    |        | LocalStorage Matrix   |
+    |  - HolographicStage|        | Key:                  |
+    |  - HolographicCard |        | jarvis_holographic_   |
+    |  - SnapTrackLines  |        | notes_v1              |
+    |  - TopHeader       |        +-----------------------+
+    |  - BottomControls  |
+    |  - VisionHUD       |
+    +--------------------+
+```
+- **Automatic Sync:** Every create, edit, or purge operation persists immediately to `localStorage`.
+- **Fault-Tolerant Boot:** If local storage is empty or corrupted, the system smoothly bootstraps with 10 calibrated Mark-VII engineering specifications across the cylindrical constellation.
+
+---
+
+## 8. Milestone Progress Log
 
 - [x] **Milestone 1:** Project Scaffolding, Git Connection to `muluken12gg/magic-note`, J.A.R.V.I.S. HUD Dark Theme, Initial Documentation.
 - [x] **Milestone 2:** 360° 3D Holographic Snap-Track Engine (Keyboard/Mouse First).
 - [x] **Milestone 3:** Webcam Feed & MediaPipe Hand Tracking HUD Overlay.
 - [x] **Milestone 4:** 4-Way Gesture Kinematics, Pinch Zoom & Free 360° Orbit Grab.
-- [ ] **Milestone 5:** LocalStorage Persistence, Editability, Build Verification & Final Polish.
+- [x] **Milestone 5:** LocalStorage Persistence, Editability, Build Verification & Final Polish.
