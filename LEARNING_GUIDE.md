@@ -58,6 +58,8 @@ magic-note/
 │   │   └── index.ts            # Core TypeScript models (HolographicNote, CameraState, Gestures)
 │   ├── store/
 │   │   └── useStore.ts         # Zustand store for notes, camera kinematics, and telemetry
+│   ├── hooks/
+│   │   └── useHandGestures.ts  # Gesture hook binding GestureEngine to Zustand 3D store
 │   ├── components/
 │   │   ├── viewport/
 │   │   │   ├── HolographicStage.tsx   # 3D CSS transform engine and orbital cylinder
@@ -144,10 +146,44 @@ On every video frame update:
 
 ---
 
-## 6. Milestone Progress Log
+## 6. 4-Way Gesture Kinematics & Pinch Math Engine
+
+### 6.1 2D Velocity Vector Equations (Rolling 180ms Window)
+To classify discrete swipes along snap-tracks, the system calculates the velocity vector $\mathbf{v} = (v_x, v_y)$ of the hand’s primary kinematic anchor (Index Tip `8` or Wrist `0`) over a sliding time window $\Delta t = t_2 - t_1 \in [50\text{ms}, 200\text{ms}]$:
+$$v_x = \frac{x(t_2) - x(t_1)}{\Delta t}, \quad v_y = \frac{y(t_2) - y(t_1)}{\Delta t}$$
+
+To eliminate diagonal ambiguity, an **Axis Dominance Ratio** of $1.35$ is enforced:
+- **Horizontal Swipe Trigger:** $|v_x| \ge 1.1 \text{ units/s}$ AND $|v_x| > 1.35 \times |v_y|$
+  - If $v_x > 0 \implies \text{SWIPE\_RIGHT}$ (carousel rotates clockwise)
+  - If $v_x < 0 \implies \text{SWIPE\_LEFT}$ (carousel rotates counter-clockwise)
+- **Vertical Swipe Trigger:** $|v_y| \ge 1.1 \text{ units/s}$ AND $|v_y| > 1.35 \times |v_x|$
+  - If $v_y < 0 \implies \text{SWIPE\_UP}$ (navigates to upper sub-track)
+  - If $v_y > 0 \implies \text{SWIPE\_DOWN}$ (navigates to lower sub-track)
+
+### 6.2 700ms Cooldown Debounce
+When a user swipes their hand across the webcam, they inevitably return their hand back to center. Without state filtering, the return movement triggers an unintended reverse swipe. A strict **700ms Cooldown Debounce Window** ignores all secondary swipe impulses until the hand has stabilized.
+
+### 6.3 Euclidean Pinch Metric & Bimanual Zoom
+A pinch is detected when the Euclidean distance between Thumb Tip (`4`) and Index Tip (`8`) collapses below the pinch threshold $\epsilon = 0.055$:
+$$d_{\text{pinch}} = \sqrt{(x_4 - x_8)^2 + (y_4 - y_8)^2} < 0.055$$
+
+For **Bimanual Pinch-to-Zoom** (Tony Stark two-handed inspection):
+When both hands are pinching simultaneously, the distance between the left and right hand centroids is computed:
+$$D_{\text{hands}}(t) = \|\mathbf{C}_{\text{left}} - \mathbf{C}_{\text{right}}\|$$
+- If $\Delta D = D(t) - D(t - \Delta t) > +0.015 \implies \text{PINCH\_ZOOM\_IN}$
+- If $\Delta D = D(t) - D(t - \Delta t) < -0.015 \implies \text{PINCH\_ZOOM\_OUT}$ (transitions into Constellation Overview)
+
+### 6.4 360° Free Hologram Grab & Rotate
+When zoomed out in **Constellation Overview Mode**, a single-hand pinch acts as a 3D magnetic grip on the hologram:
+$$\Delta \text{yaw} = \Delta x_{\text{grab}} \times 280^\circ, \quad \Delta \text{pitch} = -\Delta y_{\text{grab}} \times 220^\circ$$
+The user spins the entire 360° structure in real time, inspects it from any angle, and zooms in or clicks any card to snap back into focus.
+
+---
+
+## 7. Milestone Progress Log
 
 - [x] **Milestone 1:** Project Scaffolding, Git Connection to `muluken12gg/magic-note`, J.A.R.V.I.S. HUD Dark Theme, Initial Documentation.
 - [x] **Milestone 2:** 360° 3D Holographic Snap-Track Engine (Keyboard/Mouse First).
 - [x] **Milestone 3:** Webcam Feed & MediaPipe Hand Tracking HUD Overlay.
-- [ ] **Milestone 4:** 4-Way Gesture Kinematics, Pinch Zoom & Free 360° Orbit Grab.
+- [x] **Milestone 4:** 4-Way Gesture Kinematics, Pinch Zoom & Free 360° Orbit Grab.
 - [ ] **Milestone 5:** LocalStorage Persistence, Editability, Build Verification & Final Polish.
