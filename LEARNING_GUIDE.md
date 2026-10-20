@@ -241,3 +241,22 @@ To permanently resolve this:
    This eliminates false velocity spikes caused by finger twitches and produces buttery-smooth directional velocity vectors $(v_x, v_y)$.
 3. **GPU-to-CPU Fallback:**
    `HandLandmarker` attempts high-performance WebGL/WebGPU acceleration first, and automatically catches delegate exceptions to fall back to the CPU delegate without breaking the video loop.
+
+
+---
+
+## 10. Smart Nearest-Neighbor Kinematics & Calm Easing Transitions
+
+### 10.1 Avoiding Empty-Space Focus
+In sparse spatial graphs, blindly incrementing azimuth slots ($\text{slot} \leftarrow \text{slot} \pm 1$) causes the camera to rotate into empty void when intervening slots contain no cards. 
+To guarantee that swiping always transitions cleanly to an existing note:
+- **Directional Nearest-Neighbor Search:** When swiping right (clockwise), the engine searches candidate slots in order $+1, +2, \dots$ until it encounters a slot populated by notes.
+- **Level Preservation:** If multiple notes exist at the candidate slot, the system selects the note on the current elevation level ($\text{level} = L$), or the nearest available level.
+- **Vertical Sub-Track Routing:** When swiping up or down, the system checks for parent/child sub-notes on the current slot first, then checks adjacent slots. If no notes exist in that vertical direction, it maintains focus rather than tilting into empty space.
+
+### 10.2 Centered Overview & Calm Easing (Factor: 0.068)
+- **Active Card Anchoring in Overview Mode:** When zooming out into Constellation Overview, camera pitch and yaw remain strictly locked to the active card's normal vector:
+  $$\text{targetPitch} = L_{\text{active}} \times \text{LATITUDE\_STEP\_DEG}$$
+  $$\text{targetYaw} = -S_{\text{active}} \times \text{SLOT\_ANGLE\_DEG}$$
+  The active note remains in the dead center of the viewport, with the entire 3D cluster visible around it in peripheral perspective.
+- **Calm Cinematic Interpolation:** Camera rotation and zoom LERP factor was tuned to $0.068$, producing an elegant, serene transition with gentle deceleration.

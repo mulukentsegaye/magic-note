@@ -196,50 +196,131 @@ export const useStore = create<StoreState>((set, get) => ({
 
   navigateSlot: (direction) => {
     const { activeSlotIndex, camera, notes, activeLevel } = get();
+    if (notes.length === 0) return;
+
+    // Search for the nearest note in the given horizontal direction
     const delta = direction === 'right' ? 1 : -1;
-    let nextSlot = (activeSlotIndex + delta) % TOTAL_SLOTS;
-    if (nextSlot < 0) nextSlot += TOTAL_SLOTS;
+    let foundNote: HolographicNote | null = null;
+    let stepCount = 0;
 
-    // Continuous 360 yaw rotation
-    // When turning right to the next slot (clockwise in top-down view), camera yaw rotates by -SLOT_ANGLE_DEG
-    // so the next card rotates in front of the viewer
-    const nextYaw = camera.targetYaw - delta * SLOT_ANGLE_DEG;
+    for (let step = 1; step < TOTAL_SLOTS; step++) {
+      const candidateSlot = (activeSlotIndex + delta * step + TOTAL_SLOTS * 10) % TOTAL_SLOTS;
+      const slotNotes = notes.filter((n) => n.slotIndex === candidateSlot);
+      if (slotNotes.length > 0) {
+        // Prefer note on the same elevation level
+        const exactLevelNote = slotNotes.find((n) => n.level === activeLevel);
+        if (exactLevelNote) {
+          foundNote = exactLevelNote;
+        } else {
+          // Nearest level
+          slotNotes.sort(
+            (a, b) => Math.abs(a.level - activeLevel) - Math.abs(b.level - activeLevel)
+          );
+          foundNote = slotNotes[0];
+        }
+        stepCount = step;
+        break;
+      }
+    }
 
-    // Find note at this slot and level (or level 0 fallback)
-    const matchingNote = notes.find(n => n.slotIndex === nextSlot && n.level === activeLevel) 
-      || notes.find(n => n.slotIndex === nextSlot && n.level === 0)
-      || notes.find(n => n.slotIndex === nextSlot);
+    if (!foundNote) return;
 
-    const targetLevel = matchingNote ? matchingNote.level : activeLevel;
+    // Continuous smooth camera yaw rotation
+    const nextYaw = camera.targetYaw - delta * stepCount * SLOT_ANGLE_DEG;
 
     set({
-      activeSlotIndex: nextSlot,
-      activeLevel: targetLevel,
-      activeNoteId: matchingNote ? matchingNote.id : null,
+      activeSlotIndex: foundNote.slotIndex,
+      activeLevel: foundNote.level,
+      activeNoteId: foundNote.id,
       camera: {
         ...camera,
         targetYaw: nextYaw,
-        targetPitch: targetLevel * LATITUDE_STEP_DEG,
-      }
+        targetPitch: foundNote.level * LATITUDE_STEP_DEG,
+      },
     });
   },
 
   navigateLevel: (direction) => {
     const { activeSlotIndex, activeLevel, notes, camera } = get();
-    const delta = direction === 'up' ? 1 : -1;
-    const nextLevel = Math.max(-1, Math.min(1, activeLevel + delta));
-    if (nextLevel === activeLevel) return;
+    if (notes.length === 0) return;
 
-    // Pitch tilts to align camera directly with note latitude on the globe
-    const matchingNote = notes.find(n => n.slotIndex === activeSlotIndex && n.level === nextLevel);
+    // Search for the nearest note in the given vertical direction
+    let targetNote: HolographicNote | null = null;
+    let slotDelta = 0;
+
+    if (direction === 'up') {
+      // First check directly above at current slot
+      const directAbove = notes.find((n) => n.slotIndex === activeSlotIndex && n.level > activeLevel);
+      if (directAbove) {
+        targetNote = directAbove;
+      } else {
+        // Search adjacent slots for notes at higher levels
+        const higherNotes = notes.filter((n) => n.level > activeLevel);
+        if (higherNotes.length > 0) {
+          higherNotes.sort((a, b) => {
+            const distA = Math.min(
+              Math.abs(a.slotIndex - activeSlotIndex),
+              TOTAL_SLOTS - Math.abs(a.slotIndex - activeSlotIndex)
+            );
+            const distB = Math.min(
+              Math.abs(b.slotIndex - activeSlotIndex),
+              TOTAL_SLOTS - Math.abs(b.slotIndex - activeSlotIndex)
+            );
+            if (distA !== distB) return distA - distB;
+            return a.level - b.level;
+          });
+          targetNote = higherNotes[0];
+          let diff = targetNote.slotIndex - activeSlotIndex;
+          if (diff > TOTAL_SLOTS / 2) diff -= TOTAL_SLOTS;
+          if (diff < -TOTAL_SLOTS / 2) diff += TOTAL_SLOTS;
+          slotDelta = diff;
+        }
+      }
+    } else {
+      // Down direction
+      const directBelow = notes.find((n) => n.slotIndex === activeSlotIndex && n.level < activeLevel);
+      if (directBelow) {
+        targetNote = directBelow;
+      } else {
+        const lowerNotes = notes.filter((n) => n.level < activeLevel);
+        if (lowerNotes.length > 0) {
+          lowerNotes.sort((a, b) => {
+            const distA = Math.min(
+              Math.abs(a.slotIndex - activeSlotIndex),
+              TOTAL_SLOTS - Math.abs(a.slotIndex - activeSlotIndex)
+            );
+            const distB = Math.min(
+              Math.abs(b.slotIndex - activeSlotIndex),
+              TOTAL_SLOTS - Math.abs(b.slotIndex - activeSlotIndex)
+            );
+            if (distA !== distB) return distA - distB;
+            return b.level - a.level;
+          });
+          targetNote = lowerNotes[0];
+          let diff = targetNote.slotIndex - activeSlotIndex;
+          if (diff > TOTAL_SLOTS / 2) diff -= TOTAL_SLOTS;
+          if (diff < -TOTAL_SLOTS / 2) diff += TOTAL_SLOTS;
+          slotDelta = diff;
+        }
+      }
+    }
+
+    if (!targetNote) {
+      // No notes in that vertical direction — do NOT jump into empty space!
+      return;
+    }
+
+    const nextYaw = camera.targetYaw - slotDelta * SLOT_ANGLE_DEG;
 
     set({
-      activeLevel: nextLevel,
-      activeNoteId: matchingNote ? matchingNote.id : null,
+      activeSlotIndex: targetNote.slotIndex,
+      activeLevel: targetNote.level,
+      activeNoteId: targetNote.id,
       camera: {
         ...camera,
-        targetPitch: nextLevel * LATITUDE_STEP_DEG,
-      }
+        targetYaw: nextYaw,
+        targetPitch: targetNote.level * LATITUDE_STEP_DEG,
+      },
     });
   },
 
@@ -263,7 +344,8 @@ export const useStore = create<StoreState>((set, get) => ({
         camera: {
           ...camera,
           targetZoom: ZOOM_LEVELS.OVERVIEW,
-          targetPitch: 18, // Elevation tilt to view the full wide globe curvature & both hemispheres
+          // Stay centered directly on the active note!
+          targetPitch: activeLevel * LATITUDE_STEP_DEG,
         }
       });
     } else {

@@ -22,19 +22,20 @@ export const HolographicStage: React.FC = () => {
       const targetP = state.camera.targetPitch;
       const targetZ = state.camera.targetZoom;
 
+      // Natural, calm, and smooth LERP transitions
       setCurrentYaw((prev) => {
-        const next = lerp(prev, targetY, 0.12);
-        return Math.abs(next - targetY) < 0.01 ? targetY : next;
+        const next = lerp(prev, targetY, 0.068);
+        return Math.abs(next - targetY) < 0.005 ? targetY : next;
       });
 
       setCurrentPitch((prev) => {
-        const next = lerp(prev, targetP, 0.12);
-        return Math.abs(next - targetP) < 0.01 ? targetP : next;
+        const next = lerp(prev, targetP, 0.068);
+        return Math.abs(next - targetP) < 0.005 ? targetP : next;
       });
 
       setCurrentZoom((prev) => {
-        const next = lerp(prev, targetZ, 0.12);
-        return Math.abs(next - targetZ) < 0.1 ? targetZ : next;
+        const next = lerp(prev, targetZ, 0.068);
+        return Math.abs(next - targetZ) < 0.05 ? targetZ : next;
       });
 
       animFrameRef.current = requestAnimationFrame(loop);
