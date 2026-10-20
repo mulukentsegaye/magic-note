@@ -8,6 +8,8 @@ import {
   Plus, 
   Minus,
   Sparkles,
+  Video,
+  VideoOff,
 } from 'lucide-react';
 
 export const BottomControls: React.FC = () => {
@@ -19,7 +21,8 @@ export const BottomControls: React.FC = () => {
     camera, 
     setZoom,
     telemetry,
-    handTrackingEnabled
+    handTrackingEnabled,
+    setHandTrackingEnabled,
   } = useStore();
 
   // Global Keyboard Navigation Listener
@@ -153,6 +156,31 @@ export const BottomControls: React.FC = () => {
           >
             <Plus className="w-4 h-4" />
           </button>
+        </div>
+
+        <div className="w-[1px] h-6 bg-white/10 mx-1" />
+
+        {/* Camera Start / Stop Button */}
+        <div className="flex items-center bg-white/5 p-1 rounded-xl">
+          {handTrackingEnabled ? (
+            <button
+              onClick={() => setHandTrackingEnabled(false)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-rose-300 hover:text-white hover:bg-rose-500/25 bg-rose-500/10 border border-rose-500/20 transition-colors text-xs font-medium"
+              title="Stop Camera and release hardware"
+            >
+              <VideoOff className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Stop Camera</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => setHandTrackingEnabled(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-emerald-500/20 transition-colors text-xs font-medium"
+              title="Start Camera and enable gestures"
+            >
+              <Video className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Start Camera</span>
+            </button>
+          )}
         </div>
 
         {/* Live Gesture Detection Feedback (if hand tracking is active) */}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useStore } from '../../store/useStore';
-import { Sparkles, Layers, Video, Compass } from 'lucide-react';
+import { Sparkles, Layers, Video, VideoOff, Compass } from 'lucide-react';
 import { TOTAL_SLOTS } from '../../utils/spatialMath';
 
 export const TopHeader: React.FC = () => {
@@ -76,24 +76,37 @@ export const TopHeader: React.FC = () => {
           </button>
         </div>
 
-        {/* Spatial Gestures / Vision Button */}
-        <button
-          onClick={() => setHandTrackingEnabled(!handTrackingEnabled)}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-medium transition-all ${
-            handTrackingEnabled
-              ? 'bg-sky-500/10 border-sky-500/40 text-sky-300'
-              : 'bg-white/5 border-white/10 text-slate-400 hover:text-slate-200 hover:bg-white/10'
-          }`}
-          title="Toggle Webcam Hand Gesture Control"
-        >
-          <Video className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Gestures</span>
-          <span 
-            className={`w-1.5 h-1.5 rounded-full ${
-              handTrackingEnabled ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'bg-slate-500'
-            }`} 
-          />
-        </button>
+        {/* Dedicated Camera Controls: Start & Stop Buttons */}
+        <div className="flex items-center bg-slate-950/60 p-1 rounded-xl border border-white/10 text-xs">
+          <button
+            onClick={() => !handTrackingEnabled && setHandTrackingEnabled(true)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
+              handTrackingEnabled
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+            title="Start camera and enable spatial gesture tracking"
+          >
+            <Video className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Start Camera</span>
+            {handTrackingEnabled && (
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
+            )}
+          </button>
+
+          <button
+            onClick={() => handTrackingEnabled && setHandTrackingEnabled(false)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
+              !handTrackingEnabled
+                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-sm'
+                : 'text-slate-400 hover:text-rose-300'
+            }`}
+            title="Stop camera and turn off hardware webcam"
+          >
+            <VideoOff className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Stop Camera</span>
+          </button>
+        </div>
       </div>
     </header>
   );
