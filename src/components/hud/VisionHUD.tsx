@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useStore } from '../../store/useStore';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import { HAND_CONNECTIONS } from '../../utils/gestureEngine';
-import { Video, VideoOff, X, Activity, RefreshCw, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { Video, VideoOff, X, Activity, RefreshCw, AlertCircle, Eye, EyeOff, HelpCircle, ArrowRight, ArrowLeft, ArrowUp, ArrowDown } from 'lucide-react';
 import { Landmark2D } from '../../types';
 
 interface Props {
@@ -17,6 +17,7 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<HandLandmarker | null>(null);
   const requestAnimRef = useRef<number | null>(null);
+  const isProcessingRef = useRef<boolean>(false);
   const lastVideoTimeRef = useRef<number>(-1);
   const lastTimestampRef = useRef<number>(0);
   const frameCountRef = useRef<number>(0);
@@ -33,8 +34,9 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
   const [modelLoaded, setModelLoaded] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [isWidgetClosed, setIsWidgetClosed] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
-  // Auto-reopen widget if user starts camera from elsewhere (e.g. TopHeader)
+  // Auto-reopen widget if user starts camera from elsewhere
   useEffect(() => {
     if (handTrackingEnabled) {
       setIsWidgetClosed(false);
@@ -48,7 +50,6 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
       setIsLoadingModel(true);
       setCameraError(null);
 
-      // Explicitly lock to matching installed tasks-vision version 0.10.14
       const vision = await FilesetResolver.forVisionTasks(
         'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
       );
@@ -58,7 +59,6 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
 
       let landmarker: HandLandmarker | null = null;
       try {
-        // Attempt GPU acceleration first
         landmarker = await HandLandmarker.createFromOptions(vision, {
           baseOptions: {
             modelAssetPath: modelUrl,
@@ -66,13 +66,12 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
           },
           runningMode: 'VIDEO',
           numHands: 2,
-          minHandDetectionConfidence: 0.45,
-          minHandPresenceConfidence: 0.45,
-          minTrackingConfidence: 0.45,
+          minHandDetectionConfidence: 0.40,
+          minHandPresenceConfidence: 0.40,
+          minTrackingConfidence: 0.40,
         });
       } catch (gpuError) {
         console.warn('GPU delegate initialization failed, falling back to CPU:', gpuError);
-        // Fallback to CPU delegate
         landmarker = await HandLandmarker.createFromOptions(vision, {
           baseOptions: {
             modelAssetPath: modelUrl,
@@ -80,9 +79,9 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
           },
           runningMode: 'VIDEO',
           numHands: 2,
-          minHandDetectionConfidence: 0.45,
-          minHandPresenceConfidence: 0.45,
-          minTrackingConfidence: 0.45,
+          minHandDetectionConfidence: 0.40,
+          minHandPresenceConfidence: 0.40,
+          minTrackingConfidence: 0.40,
         });
       }
 
@@ -92,21 +91,19 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
       return landmarker;
     } catch (err: any) {
       console.error('Failed to load MediaPipe HandLandmarker:', err);
-      setCameraError('AI MODEL INITIALIZATION FAILED. CHECK INTERNET OR BROWSER CONSOLE.');
+      setCameraError('AI Vision model failed to load. Check internet connection.');
       setIsLoadingModel(false);
       return null;
     }
   }, []);
 
-  // Stop webcam stream completely and release hardware access
+  // Stop webcam stream completely
   const stopCamera = useCallback(() => {
-    // 1. Cancel detection animation frame loop
     if (requestAnimRef.current) {
       cancelAnimationFrame(requestAnimRef.current);
       requestAnimRef.current = null;
     }
 
-    // 2. Stop and release all tracks on mediaStreamRef
     if (mediaStreamRef.current) {
       try {
         mediaStreamRef.current.getTracks().forEach((track) => {
@@ -119,7 +116,6 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
       mediaStreamRef.current = null;
     }
 
-    // 3. Stop and release tracks on video element
     if (videoRef.current) {
       try {
         if (videoRef.current.srcObject) {
@@ -136,7 +132,6 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
       }
     }
 
-    // 4. Clear overlay canvas
     if (canvasRef.current) {
       const ctx = canvasRef.current.getContext('2d');
       if (ctx) {
@@ -144,9 +139,9 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
       }
     }
 
-    // 5. Reset frame timestamps and telemetry
     lastVideoTimeRef.current = -1;
     lastTimestampRef.current = 0;
+    isProcessingRef.current = false;
     updateTelemetry({
       handsDetected: 0,
       activeGesture: 'IDLE',
@@ -157,7 +152,6 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
 
   // Start webcam stream
   const startCamera = useCallback(async () => {
-    // Safely terminate any prior stream before opening a new one
     stopCamera();
 
     try {
@@ -185,7 +179,7 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
       mediaStreamRef.current = null;
       setCameraError(
         err.name === 'NotAllowedError'
-          ? 'Camera permission denied. Please allow camera access in browser permissions.'
+          ? 'Camera permission denied. Allow camera in browser settings.'
           : 'No webcam device found on this system.'
       );
       return null;
@@ -206,13 +200,12 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Synchronize canvas coordinate resolution with video stream
     if (canvas.width !== video.videoWidth && video.videoWidth > 0) {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
     }
 
-    // Calculate real-time FPS
+    // FPS Counter
     const perfNow = performance.now();
     frameCountRef.current++;
     if (perfNow - lastFpsUpdateRef.current >= 500) {
@@ -222,37 +215,33 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
       lastFpsUpdateRef.current = perfNow;
     }
 
-    // Ensure strictly monotonically increasing timestamp for MediaPipe
+    // Strictly monotonic timestamp for MediaPipe
     let timestamp = perfNow;
     if (timestamp <= lastTimestampRef.current) {
       timestamp = lastTimestampRef.current + 1;
     }
     lastTimestampRef.current = timestamp;
 
-    // Detect landmarks on frame advance
-    if (video.currentTime !== lastVideoTimeRef.current) {
-      lastVideoTimeRef.current = video.currentTime;
+    // Evaluate frame if not currently busy
+    if (!isProcessingRef.current) {
+      isProcessingRef.current = true;
 
       try {
         const detectionResult = landmarker.detectForVideo(video, timestamp);
         const handsLandmarks = detectionResult.landmarks as Landmark2D[][];
 
-        // Clear canvas
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         if (handsLandmarks && handsLandmarks.length > 0) {
           handsLandmarks.forEach((landmarks) => {
-            // Draw clean skeleton bones
+            // Draw skeleton lines
             ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 2;
-            ctx.shadowColor = 'transparent';
-            ctx.shadowBlur = 0;
+            ctx.lineWidth = 2.5;
 
             HAND_CONNECTIONS.forEach(([startIdx, endIdx]) => {
               const p1 = landmarks[startIdx];
               const p2 = landmarks[endIdx];
               if (p1 && p2) {
-                // Mirrored coordinates for intuitive interaction
                 const x1 = (1 - p1.x) * canvas.width;
                 const y1 = p1.y * canvas.height;
                 const x2 = (1 - p2.x) * canvas.width;
@@ -272,21 +261,21 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
 
               ctx.beginPath();
               if (idx === 4 || idx === 8) {
-                // Thumb tip and Index tip
+                // Thumb & Index tips (Green pulse)
                 ctx.fillStyle = '#34d399';
-                ctx.arc(cx, cy, 5, 0, 2 * Math.PI);
+                ctx.arc(cx, cy, 6, 0, 2 * Math.PI);
               } else if (idx === 0) {
                 // Wrist
                 ctx.fillStyle = '#60a5fa';
-                ctx.arc(cx, cy, 4, 0, 2 * Math.PI);
+                ctx.arc(cx, cy, 5, 0, 2 * Math.PI);
               } else {
                 ctx.fillStyle = '#38bdf8';
-                ctx.arc(cx, cy, 3, 0, 2 * Math.PI);
+                ctx.arc(cx, cy, 3.5, 0, 2 * Math.PI);
               }
               ctx.fill();
             });
 
-            // Draw pinch indicator
+            // Draw pinch connector line if fingers are close
             const thumb = landmarks[4];
             const index = landmarks[8];
             if (thumb && index) {
@@ -295,7 +284,7 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
               const dist = Math.sqrt(dx * dx + dy * dy);
               if (dist < 0.055) {
                 ctx.strokeStyle = '#f59e0b';
-                ctx.lineWidth = 2.5;
+                ctx.lineWidth = 3;
                 ctx.beginPath();
                 ctx.moveTo((1 - thumb.x) * canvas.width, thumb.y * canvas.height);
                 ctx.lineTo((1 - index.x) * canvas.width, index.y * canvas.height);
@@ -304,7 +293,7 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
             }
           });
 
-          // Mirror landmark X for intuitive spatial gesture handling
+          // Mirrored coordinates for gesture processing
           const mirroredHands = handsLandmarks.map((hand) =>
             hand.map((pt) => ({
               x: 1 - pt.x,
@@ -323,6 +312,8 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
         }
       } catch (detectErr) {
         console.warn('Detection frame skipped:', detectErr);
+      } finally {
+        isProcessingRef.current = false;
       }
     }
 
@@ -345,10 +336,6 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
       });
     } else {
       stopCamera();
-      if (canvasRef.current) {
-        const ctx = canvasRef.current.getContext('2d');
-        if (ctx) ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
-      }
     }
 
     return () => {
@@ -357,55 +344,52 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
     };
   }, [handTrackingEnabled, initLandmarker, startCamera, stopCamera, renderLoop]);
 
-  if (isWidgetClosed) return null;
+  if (isWidgetClosed) {
+    return (
+      <div className="fixed bottom-20 right-6 z-40">
+        <button
+          onClick={() => {
+            setIsWidgetClosed(false);
+            setHandTrackingEnabled(true);
+          }}
+          className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-sky-400 border border-sky-500/30 shadow-glass text-xs font-medium transition-all"
+        >
+          <Video className="w-4 h-4" />
+          <span>Open Camera Tracking</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed bottom-20 right-6 z-40 flex flex-col font-sans select-none">
-      <div className="relative w-64 bg-slate-900/90 backdrop-blur-xl border border-white/10 rounded-2xl shadow-glass overflow-hidden">
-        {/* Header */}
+      <div className="relative w-72 bg-slate-900/90 backdrop-blur-xl border border-white/10 rounded-2xl shadow-glass overflow-hidden">
+        {/* Header Bar */}
         <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/10 bg-white/5 text-xs">
           <div className="flex items-center gap-2">
-            {handTrackingEnabled ? (
-              <Video className="w-3.5 h-3.5 text-emerald-400" />
-            ) : (
-              <VideoOff className="w-3.5 h-3.5 text-slate-400" />
-            )}
-            <span className="font-medium text-slate-200">Camera</span>
-            <span 
-              className={`w-1.5 h-1.5 rounded-full ${
-                handTrackingEnabled 
-                  ? (modelLoaded ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse') 
+            <span
+              className={`w-2 h-2 rounded-full ${
+                handTrackingEnabled && modelLoaded
+                  ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
                   : 'bg-slate-500'
-              }`} 
-              title={handTrackingEnabled ? (modelLoaded ? 'Camera Active' : 'Initializing Model...') : 'Camera Stopped'}
+              }`}
             />
+            <span className="font-semibold text-slate-200">Neural Vision HUD</span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {/* Explicit Start / Stop Button in Header */}
-            {handTrackingEnabled ? (
-              <button
-                onClick={() => setHandTrackingEnabled(false)}
-                className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-[10px] font-medium transition-colors"
-                title="Stop camera and release hardware device"
-              >
-                <VideoOff className="w-3 h-3" />
-                <span>Stop</span>
-              </button>
-            ) : (
-              <button
-                onClick={() => setHandTrackingEnabled(true)}
-                className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-[10px] font-medium transition-colors"
-                title="Start camera and resume spatial gestures"
-              >
-                <Video className="w-3 h-3" />
-                <span>Start</span>
-              </button>
-            )}
-
+          <div className="flex items-center gap-1 text-slate-400">
+            <button
+              onClick={() => setShowGuide(!showGuide)}
+              className={`p-1 rounded-lg transition-colors ${
+                showGuide ? 'bg-sky-500/20 text-sky-300' : 'hover:bg-white/10 hover:text-white'
+              }`}
+              title="How to Gesture Guide"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+            </button>
             <button
               onClick={() => setIsMinimized(!isMinimized)}
-              className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
+              className="p-1 rounded-lg hover:bg-white/10 hover:text-white transition-colors"
               title={isMinimized ? 'Expand Camera View' : 'Minimize View'}
             >
               {isMinimized ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -415,7 +399,7 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
                 setHandTrackingEnabled(false);
                 setIsWidgetClosed(true);
               }}
-              className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
+              className="p-1 rounded-lg hover:bg-white/10 hover:text-white transition-colors"
               title="Close Camera Widget"
             >
               <X className="w-3.5 h-3.5" />
@@ -423,7 +407,45 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
           </div>
         </div>
 
-        {/* Video & Landmark Canvas OR Stopped State */}
+        {/* Expandable Gesture Instruction Guide */}
+        {showGuide && (
+          <div className="p-3 bg-slate-950/95 border-b border-white/10 text-[11px] text-slate-300 space-y-2 font-sans animate-fade-in">
+            <div className="font-semibold text-sky-300 flex items-center gap-1.5 pb-1 border-b border-white/5">
+              <span>HOW TO USE GESTURES:</span>
+            </div>
+            <div className="space-y-1.5 text-[11px]">
+              <div className="flex items-start gap-2">
+                <span className="text-emerald-400 font-bold">✋ ✌️ ☝️</span>
+                <div>
+                  <strong className="text-white">Swipe Left / Right:</strong>
+                  <p className="text-slate-400 text-[10px]">
+                    Use <strong>5 fingers, 2 fingers, or 1 finger</strong>. Wave or flick hand across camera to jump to the nearest note.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-sky-400 font-bold">▲ ▼</span>
+                <div>
+                  <strong className="text-white">Swipe Up / Down:</strong>
+                  <p className="text-slate-400 text-[10px]">
+                    Flick hand Up or Down to move between upper and lower sub-tracks.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-amber-400 font-bold">👌</span>
+                <div>
+                  <strong className="text-white">Pinch to Zoom & Rotate:</strong>
+                  <p className="text-slate-400 text-[10px]">
+                    Touch Thumb & Index together. Pull apart with 2 hands to zoom in/out, or drag in overview to spin in 360°.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Video & Landmark Canvas */}
         {!isMinimized && (
           <div className="relative w-full h-40 bg-slate-950 flex items-center justify-center overflow-hidden">
             {handTrackingEnabled ? (
@@ -431,7 +453,7 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
                 {isLoadingModel && (
                   <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/85 gap-2 text-xs text-slate-300">
                     <RefreshCw className="w-5 h-5 animate-spin text-sky-400" />
-                    <span className="text-[11px]">Connecting camera...</span>
+                    <span className="text-[11px]">Connecting neural vision...</span>
                   </div>
                 )}
 
@@ -456,7 +478,6 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
                   </div>
                 ) : (
                   <>
-                    {/* Mirrored Webcam Feed */}
                     <video
                       ref={videoRef}
                       autoPlay
@@ -465,16 +486,25 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
                       className="w-full h-full object-cover -scale-x-100 opacity-60"
                     />
 
-                    {/* Clean Landmark Overlay */}
                     <canvas
                       ref={canvasRef}
                       className="absolute inset-0 w-full h-full pointer-events-none z-10"
                     />
+
+                    {/* Live Motion Vector Overlay Badge */}
+                    {telemetry.handsDetected > 0 && telemetry.motionVector && telemetry.motionVector.speed > 0.18 && (
+                      <div className="absolute top-2 left-2 z-20 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900/90 border border-sky-400/40 text-[10px] text-sky-300 font-mono shadow-md animate-pulse">
+                        {telemetry.motionVector.dx > 0.05 ? <ArrowRight className="w-3 h-3 text-sky-400" /> : null}
+                        {telemetry.motionVector.dx < -0.05 ? <ArrowLeft className="w-3 h-3 text-sky-400" /> : null}
+                        {telemetry.motionVector.dy < -0.05 ? <ArrowUp className="w-3 h-3 text-sky-400" /> : null}
+                        {telemetry.motionVector.dy > 0.05 ? <ArrowDown className="w-3 h-3 text-sky-400" /> : null}
+                        <span>{telemetry.motionVector.direction}</span>
+                      </div>
+                    )}
                   </>
                 )}
               </>
             ) : (
-              /* Clearly Displayed Camera Stopped State */
               <div className="p-4 flex flex-col items-center justify-center text-center">
                 <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-2 text-slate-400">
                   <VideoOff className="w-5 h-5 text-slate-400" />
@@ -493,37 +523,59 @@ export const VisionHUD: React.FC<Props> = ({ onLandmarksDetected }) => {
           </div>
         )}
 
-        {/* Diagnostics & Posture Bar */}
-        <div className="px-3.5 py-2 border-t border-white/10 bg-slate-950/40 text-[11px] text-slate-400 flex items-center justify-between">
+        {/* Live Diagnostics & Real-Time Motion Bar */}
+        <div className="px-3.5 py-2 border-t border-white/10 bg-slate-950/40 text-[11px] text-slate-400 space-y-1">
           {handTrackingEnabled ? (
             <>
-              <div className="flex items-center gap-1.5">
-                <Activity className="w-3 h-3 text-emerald-400" />
-                <span>{telemetry.fps} fps</span>
-                <span className="text-slate-600">&bull;</span>
-                <span>{telemetry.handsDetected > 0 ? `${telemetry.handsDetected} hand active` : 'No hands'}</span>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Activity className="w-3 h-3 text-emerald-400" />
+                  <span>{telemetry.fps} fps</span>
+                  <span className="text-slate-600">&bull;</span>
+                  <span>{telemetry.handsDetected > 0 ? `${telemetry.handsDetected} hand active` : 'No hands seen'}</span>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <span
+                    className={`text-[10px] font-medium px-2 py-0.5 rounded-md ${
+                      telemetry.handPosture === 'PINCH'
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                        : telemetry.handPosture === 'TWO_FINGERS'
+                        ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                        : telemetry.handPosture === 'POINTING'
+                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                        : telemetry.handPosture === 'OPEN_PALM'
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {telemetry.handPosture === 'PINCH'
+                      ? '👌 Pinch'
+                      : telemetry.handPosture === 'TWO_FINGERS'
+                      ? '✌️ 2 Fingers'
+                      : telemetry.handPosture === 'POINTING'
+                      ? '☝️ Pointing'
+                      : telemetry.handPosture === 'OPEN_PALM'
+                      ? '✋ Open Hand'
+                      : 'Waiting...'}
+                  </span>
+                </div>
               </div>
 
-              <div>
-                <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-md ${
-                  telemetry.handPosture === 'PINCH'
-                    ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20'
-                    : telemetry.handPosture === 'OPEN_PALM'
-                    ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
-                    : 'text-slate-500'
-                }`}>
-                  {telemetry.handPosture === 'PINCH'
-                    ? 'Pinch'
-                    : telemetry.handPosture === 'OPEN_PALM'
-                    ? 'Palm'
-                    : 'Ready'}
-                </span>
-              </div>
+              {/* Real-Time Motion Velocity Bar */}
+              {telemetry.handsDetected > 0 && telemetry.motionVector && (
+                <div className="flex items-center justify-between text-[10px] pt-1 border-t border-white/5 text-slate-400">
+                  <span>Motion: <strong className="text-sky-300">{telemetry.motionVector.direction}</strong></span>
+                  <span className="font-mono text-[9px] text-slate-500">
+                    Speed: {telemetry.motionVector.speed.toFixed(2)}
+                  </span>
+                </div>
+              )}
             </>
           ) : (
             <div className="flex items-center justify-between w-full text-[10px] text-slate-500">
               <span>Webcam offline</span>
-              <span>Gestures paused</span>
+              <span>Click Start to track</span>
             </div>
           )}
         </div>

@@ -260,3 +260,40 @@ To guarantee that swiping always transitions cleanly to an existing note:
   $$\text{targetYaw} = -S_{\text{active}} \times \text{SLOT\_ANGLE\_DEG}$$
   The active note remains in the dead center of the viewport, with the entire 3D cluster visible around it in peripheral perspective.
 - **Calm Cinematic Interpolation:** Camera rotation and zoom LERP factor was tuned to $0.068$, producing an elegant, serene transition with gentle deceleration.
+
+---
+
+## 11. Universal Multi-Posture Gesture Engine & Visual Telemetry HUD
+
+### 11.1 Supporting Any Hand Style (1, 2, or 5 Fingers)
+Users naturally interact with spatial interfaces using diverse gestures: some wave an open 5-finger palm, some flick 2 fingers, and others flick a single pointing index finger. The engine classifies finger extension dynamically by measuring fingertip elevation relative to the PIP/MCP knuckles:
+- **`OPEN_PALM` (4-5 fingers extended):** Ideal for relaxed wave gestures across the webcam field of view.
+- **`TWO_FINGERS` (Index + Middle extended):** Ideal for sleek trackpad-style directional flicks.
+- **`POINTING` (Index only):** Ideal for precise single-finger spatial directing.
+- **`PINCH` (Thumb tip touching Index tip):** Triggers zoom or 360° constellation grab when held.
+
+### 11.2 Hybrid Kinematic Tracking Anchor
+To support both broad forearm waves and quick wrist/finger flicks, the gesture tracker uses a weighted kinematic anchor:
+$$\mathbf{P}_{\text{anchor}} = 0.40 \cdot \mathbf{P}_{\text{palm}} + 0.60 \cdot \mathbf{p}_{\text{index\_tip}}$$
+- When a user moves their entire arm with an open palm, $\mathbf{P}_{\text{palm}}$ maintains smooth directional momentum.
+- When a user flicks only their fingers or wrist, $\mathbf{p}_{\text{index\_tip}}$ registers the necessary velocity burst without requiring massive whole-body movement.
+
+### 11.3 Natural Curved-Arc Directional Dominance
+Human arms rotate about the elbow and shoulder joints, meaning a horizontal swipe naturally traces a slight vertical arc ($\Delta y \neq 0$). Strict velocity ratio filters ($|v_x| > 1.25 |v_y|$) frequently rejected natural human swipes as "ambiguous".
+The upgraded engine uses quadrant vector dominance:
+$$\text{Direction} = \begin{cases} 
+\text{SWIPE\_LEFT / RIGHT} & \text{if } |v_x| \ge |v_y| \text{ and } |v_x| \ge v_{\min} \text{ and } |\Delta x| \ge d_{\min} \\
+\text{SWIPE\_UP / DOWN} & \text{if } |v_y| > |v_x| \text{ and } |v_y| \ge v_{\min} \text{ and } |\Delta y| \ge d_{\min} 
+\end{cases}$$
+With tuned physical parameters:
+- Minimum velocity: $v_{\min} = 0.28\text{ norm\_units/s}$
+- Minimum displacement: $d_{\min} = 0.042\text{ norm\_units}$
+- Sliding window: $160\text{ ms}$
+- Gesture cooldown: $620\text{ ms}$
+
+### 11.4 Real-Time HUD Telemetry & User Feedback
+To eliminate user uncertainty ("is the system tracking my hand or ignoring me?"), the Vision HUD provides real-time telemetry:
+1. **Live Posture Badge:** Indicates detected posture (`OPEN PALM`, `TWO FINGERS`, `POINTING`, `PINCH`).
+2. **Motion Direction & Speed Bar:** A directional arrow flashes (←, →, ↑, ↓) and a dynamic cyan speed bar fills in real time as the user moves their hand toward the trigger threshold.
+3. **In-App Gesture Guide Modal:** A help button (`?`) in the HUD opens visual instructions for swipes, pinches, and keyboard fallbacks.
+

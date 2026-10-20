@@ -66,6 +66,7 @@ export function useHandGestures() {
       handPosture: result.handPosture,
       lastGestureTime: result.gesture !== 'IDLE' ? timestamp : state.telemetry.lastGestureTime,
       lastGestureAction: gestureActionDesc || state.telemetry.lastGestureAction,
+      motionVector: result.motionVector,
     });
   }, []);
 
